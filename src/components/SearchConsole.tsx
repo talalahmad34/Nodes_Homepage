@@ -16,6 +16,7 @@ import {
   CARD_SPRING,
 } from "../lib/motion";
 import { ALL_AI_PORTALS, type AiPortal } from "../lib/aiPortals";
+import { resolveAccent } from "../lib/looks";
 import { emitPulse } from "../lib/pulseBus";
 import { isTypingTarget } from "../lib/quickLaunch";
 import WarpBurst, { WARP_BURST_MS } from "./WarpBurst";
@@ -306,42 +307,7 @@ export default function SearchConsole({
     inputRef.current?.focus();
   };
 
-  const getThemeColor = () => {
-    switch (settings.themeId) {
-      case "emerald":
-        return "text-emerald-400 border-white/[0.08] shadow-emerald-500/5 ring-emerald-500/10 focus-within:border-emerald-400 focus-within:ring-emerald-400/20";
-      case "cyan":
-        return "text-cyan-400 border-white/[0.08] shadow-cyan-500/5 ring-cyan-500/10 focus-within:border-cyan-400 focus-within:ring-cyan-400/20";
-      case "amber":
-        return "text-amber-400 border-white/[0.08] shadow-amber-500/5 ring-amber-500/10 focus-within:border-amber-400 focus-within:ring-amber-400/20";
-      case "purple":
-        return "text-purple-400 border-white/[0.08] shadow-purple-500/5 ring-purple-500/10 focus-within:border-purple-400 focus-within:ring-purple-400/20";
-      case "rose":
-        return "text-rose-400 border-white/[0.08] shadow-rose-500/5 ring-rose-500/10 focus-within:border-rose-400 focus-within:ring-rose-400/20";
-      default:
-        return "text-emerald-400 border-white/[0.08] shadow-emerald-500/5 ring-emerald-500/10 focus-within:border-emerald-400 focus-within:ring-emerald-400/20";
-    }
-  };
-
-  const getThemeAccentColor = () => {
-    switch (settings.themeId) {
-      case "emerald":
-        return "#34d399";
-      case "cyan":
-        return "#22d3ee";
-      case "amber":
-        return "#fbbf24";
-      case "purple":
-        return "#c084fc";
-      case "rose":
-        return "#fb7185";
-      default:
-        return "#34d399";
-    }
-  };
-
-  const themeClass = getThemeColor();
-  const accentColor = getThemeAccentColor();
+  const accentColor = resolveAccent(settings).hex;
 
   return (
     <div
@@ -350,11 +316,11 @@ export default function SearchConsole({
     >
       <form
         onSubmit={handleSearchSubmit}
-        className={`w-full flex items-center glass-panel [--glass-tint:0.5] rounded-xl border ${themeClass} transition-all duration-300 py-1.5 pl-4 pr-2.5 z-10 boot-draw`}
+        className={`w-full flex items-center glass-panel [--glass-tint:0.5] rounded-xl border border-white/[0.08] text-accent focus-within:border-accent transition-all duration-300 py-1.5 pl-4 pr-2.5 z-10 boot-draw`}
         style={
           isFocused
             ? {
-                boxShadow: `0 0 18px ${accentColor}1f, inset 0 0 10px ${accentColor}0d, inset 0 1px 0.5px rgba(255, 255, 255, 0.17)`,
+                boxShadow: `0 0 18px ${accentColor}1f, inset 0 0 10px ${accentColor}0d, inset 0 1px 0.5px rgba(var(--rim-rgb), 0.17)`,
                 borderColor: `${accentColor}66`,
               }
             : undefined

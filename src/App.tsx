@@ -18,6 +18,7 @@ import {
   X,
   Globe,
   User,
+  Layers,
   Palette,
   Eye,
   FolderSync,
@@ -27,7 +28,14 @@ import {
   ArrowDown,
   Check,
 } from "lucide-react";
-import { PinnedSite, UserSettings, SystemTheme } from "./types";
+import { PinnedSite, UserSettings } from "./types";
+import {
+  SCENES,
+  THEMES,
+  getScene,
+  resolveAccent,
+  switchScene,
+} from "./lib/looks";
 import {
   onSyncChange,
   readLocal,
@@ -41,7 +49,10 @@ import {
   sanitizeSettings,
 } from "./lib/settings";
 import { matchPinnedSites } from "./lib/quickLaunch";
+import { BACKGROUNDS, CLOCK_STYLES } from "./lib/settings";
 import NetworkBackground from "./components/NetworkBackground";
+import SkyGlow from "./components/SkyGlow";
+import UndoToast from "./components/UndoToast";
 import FuturisticClock from "./components/FuturisticClock";
 import SearchConsole from "./components/SearchConsole";
 import PinnedSites from "./components/PinnedSites";
@@ -62,9 +73,10 @@ function ToggleTrack({
 }) {
   return (
     <motion.div
-      className="w-8 h-4 rounded-full p-0.5 flex cursor-pointer"
-      animate={{ backgroundColor: checked ? accent : "#262626" }}
-      transition={{ duration: 0.25 }}
+      className="w-8 h-4 rounded-full p-0.5 flex cursor-pointer transition-colors duration-250"
+      style={{
+        backgroundColor: checked ? accent : "var(--color-neutral-800)",
+      }}
       whileHover={{ scale: 1.08 }}
       whileTap={{ scale: 0.92 }}
     >
@@ -76,54 +88,6 @@ function ToggleTrack({
     </motion.div>
   );
 }
-
-const THEMES: SystemTheme[] = [
-  {
-    id: "emerald",
-    name: "Emerald Cyber",
-    primary: "emerald-400",
-    secondary: "emerald-600",
-    accent: "#34d399",
-    bgClass: "rgba(6, 78, 59, 0.15)",
-    terminalColor: "#059669",
-  },
-  {
-    id: "cyan",
-    name: "Cyan Hologram",
-    primary: "cyan-400",
-    secondary: "cyan-600",
-    accent: "#22d3ee",
-    bgClass: "rgba(8, 145, 178, 0.15)",
-    terminalColor: "#0891b2",
-  },
-  {
-    id: "amber",
-    name: "Retro Amber",
-    primary: "amber-400",
-    secondary: "amber-600",
-    accent: "#fbbf24",
-    bgClass: "rgba(146, 64, 14, 0.15)",
-    terminalColor: "#d97706",
-  },
-  {
-    id: "purple",
-    name: "Quantum Purple",
-    primary: "purple-400",
-    secondary: "purple-600",
-    accent: "#c084fc",
-    bgClass: "rgba(107, 33, 168, 0.15)",
-    terminalColor: "#9333ea",
-  },
-  {
-    id: "rose",
-    name: "Rose Matrix",
-    primary: "rose-400",
-    secondary: "rose-600",
-    accent: "#fb7185",
-    bgClass: "rgba(159, 18, 57, 0.15)",
-    terminalColor: "#e11d48",
-  },
-];
 
 const DEFAULT_SITES: PinnedSite[] = [
   {
@@ -155,6 +119,9 @@ const DEFAULT_SITES: PinnedSite[] = [
     iconValue: "SO",
   },
 ];
+
+// How long a removed node can be brought back
+const UNDO_WINDOW_MS = 5000;
 
 interface BackupPayload {
   settings?: Partial<UserSettings>;
@@ -393,7 +360,31 @@ export default function App() {
     const target = pinnedSites.find((s) => s.id === id);
     if (target) {
       setPinnedSites((prev) => prev.filter((s) => s.id !== id));
+      setRemovedSites((prev) => [...prev, target]);
     }
+  };
+
+  // Nodes removed in the last few seconds. Each removal restarts the window, and Undo
+  // brings back everything still in it.
+  const [removedSites, setRemovedSites] = useState<PinnedSite[]>([]);
+  useEffect(() => {
+    if (removedSites.length === 0) return;
+    const timer = setTimeout(() => setRemovedSites([]), UNDO_WINDOW_MS);
+    return () => clearTimeout(timer);
+  }, [removedSites]);
+
+  const handleUndoDelete = () => {
+    setPinnedSites((prev) => {
+      const next = [...prev];
+      for (const site of removedSites) {
+        if (next.some((s) => s.id === site.id)) continue;
+        // Back to its old slot, or the first free one if that has been filled since
+        const slotTaken = next.some((s) => s.position === site.position);
+        next.push(slotTaken ? { ...site, position: undefined } : site);
+      }
+      return next;
+    });
+    setRemovedSites([]);
   };
 
   // Shared entry point for both the paste-to-restore textarea and the file-upload import —
@@ -414,6 +405,7 @@ export default function App() {
     }
     if (payload.pinnedSites) {
       setPinnedSites(sanitizePinnedSites(payload.pinnedSites));
+      setRemovedSites([]);
     }
     setTelemetryStatus({ ok: true, message: "Backup restored successfully." });
     setTimeout(() => setTelemetryStatus(null), 4000);
@@ -454,31 +446,32 @@ export default function App() {
 
   const currentTheme =
     THEMES.find((th) => th.id === settings.themeId) || THEMES[0];
-  // "#22d3ee" -> "34, 211, 238", exposed to CSS as --glow-rgb for the cursor light
-  const accentRgb = [1, 3, 5]
-    .map((i) => parseInt(currentTheme.accent.slice(i, i + 2), 16))
-    .join(", ");
+  const scene = getScene(settings.sceneId);
+  // Exposed to CSS as --glow-rgb, which every accent-coloured style reads
+  const accent = resolveAccent(settings);
 
   return (
     <div
-      className="relative min-h-screen w-full flex flex-col items-center justify-between text-[#A0A0A5] overflow-x-hidden font-sans pb-3 sm:pb-5 select-none bg-transparent"
-      style={{ "--glow-rgb": accentRgb } as CSSProperties}
+      className="relative min-h-screen w-full flex flex-col items-center justify-between text-[var(--page-text)] overflow-x-hidden font-sans pb-3 sm:pb-5 select-none bg-transparent"
+      data-scene={scene.id}
+      style={{ "--glow-rgb": accent.rgb } as CSSProperties}
     >
       {/* Absolute solid background behind everything to keep -z-20 canvas visible */}
-      <div className="absolute inset-0 bg-[#050506] -z-30 pointer-events-none" />
+      <div className="absolute inset-0 bg-[var(--page-bg)] -z-30 pointer-events-none" />
 
       {/* Background Interactive Canvas Overlay */}
       <NetworkBackground
         type={settings.activeBackground}
-        colorTheme={currentTheme.primary}
+        accent={accent.hex}
+        light={scene.light}
       />
 
       {/* Technical Grid Overlay from Elegant Dark */}
       <div
-        className="absolute inset-0 pointer-events-none opacity-[0.035] -z-10"
+        className="absolute inset-0 pointer-events-none opacity-[var(--grid-opacity)] -z-10"
         style={{
           backgroundImage:
-            "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)",
+            "linear-gradient(var(--color-white) 1px, transparent 1px), linear-gradient(90deg, var(--color-white) 1px, transparent 1px)",
           backgroundSize: "40px 40px",
         }}
       ></div>
@@ -487,9 +480,12 @@ export default function App() {
       <div
         className="absolute inset-0 pointer-events-none -z-10 transition-all duration-1000"
         style={{
-          background: `radial-gradient(circle at 50% 45%, ${currentTheme.id === "cyan" ? "rgba(6, 182, 212, 0.08)" : currentTheme.bgClass}, transparent 75%)`,
+          background: `radial-gradient(circle at 50% 45%, ${currentTheme.spotlight}, transparent 75%)`,
         }}
       />
+
+      {/* Faint horizon glow that follows the time of day */}
+      <SkyGlow />
 
       {/* Floating System Header navigation styled to match Elegant Dark */}
       <header
@@ -501,13 +497,13 @@ export default function App() {
             <div
               className="w-2.5 h-2.5 rounded-full animate-pulse"
               style={{
-                backgroundColor: currentTheme.accent,
-                boxShadow: `0 0 10px ${currentTheme.accent}`,
+                backgroundColor: accent.hex,
+                boxShadow: `0 0 10px ${accent.hex}`,
               }}
             ></div>
             <span
               className="text-xs uppercase tracking-[0.2em] font-bold"
-              style={{ color: currentTheme.accent }}
+              style={{ color: accent.hex }}
             >
               System Online
             </span>
@@ -572,7 +568,6 @@ export default function App() {
 
         {/* 3. Pinned custom shortcut grid items */}
         <PinnedSites
-          settings={settings}
           pinnedSites={pinnedSites}
           onAddSite={handleAddSite}
           onEditSite={handleEditSite}
@@ -598,15 +593,15 @@ export default function App() {
           <div className="flex gap-1.5 items-center">
             <div
               className="w-1.5 h-3 rounded-xs"
-              style={{ backgroundColor: currentTheme.accent }}
+              style={{ backgroundColor: accent.hex }}
             />
             <div
               className="w-1.5 h-3 rounded-xs"
-              style={{ backgroundColor: currentTheme.accent }}
+              style={{ backgroundColor: accent.hex }}
             />
             <div
               className="w-1.5 h-3 rounded-xs"
-              style={{ backgroundColor: currentTheme.accent }}
+              style={{ backgroundColor: accent.hex }}
             />
             <div className="w-1.5 h-3 rounded-xs bg-neutral-800" />
             <div className="w-1.5 h-3 rounded-xs bg-neutral-800" />
@@ -614,6 +609,12 @@ export default function App() {
           <span className="text-neutral-300">Secure Node Session Active</span>
         </div>
       </footer>
+
+      <UndoToast
+        sites={removedSites}
+        accent={accent.hex}
+        onUndo={handleUndoDelete}
+      />
 
       {/* Slide-out Terminal Settings Drawer Panel */}
       <AnimatePresence>
@@ -644,7 +645,7 @@ export default function App() {
                 {/* Drawer header */}
                 <div className="flex justify-between items-center pb-3 border-b border-neutral-900 select-none">
                   <span className="text-[11px] font-bold text-neutral-300 tracking-[0.25em] uppercase flex items-center gap-1.5">
-                    <Cpu className={`w-4 h-4 text-${currentTheme.primary}`} />
+                    <Cpu className="w-4 h-4 text-accent" />
                     SYSTEM CALIBRATION
                   </span>
                   <motion.button
@@ -677,6 +678,59 @@ export default function App() {
                   />
                 </div>
 
+                {/* Scene picker: restyles the whole page at once */}
+                <div className="space-y-2">
+                  <span className="text-xs text-neutral-400 uppercase tracking-widest block flex items-center gap-1.5 font-bold">
+                    <Layers className="w-4 h-4" />
+                    Scene
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {SCENES.map((option) => {
+                      const isSelected = option.id === scene.id;
+                      const optionAccent = resolveAccent({
+                        sceneId: option.id,
+                        themeId: (isSelected
+                          ? settings
+                          : (settings.sceneLooks[option.id] ?? option.look)
+                        ).themeId,
+                      }).hex;
+                      return (
+                        <motion.button
+                          key={option.id}
+                          whileHover={BTN_HOVER}
+                          whileTap={BTN_TAP}
+                          transition={BTN_SPRING}
+                          onClick={() =>
+                            setSettings((prev) => switchScene(prev, option.id))
+                          }
+                          aria-pressed={isSelected}
+                          className={`p-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                            isSelected
+                              ? "bg-neutral-900 text-white font-bold"
+                              : "border-neutral-900 hover:border-neutral-800 text-neutral-500 hover:text-neutral-400"
+                          }`}
+                          style={{
+                            borderColor: isSelected ? accent.hex : undefined,
+                          }}
+                        >
+                          <span
+                            className="flex items-center justify-center h-11 rounded border border-white/[0.1] text-base font-semibold"
+                            style={{
+                              backgroundColor: option.page,
+                              color: optionAccent,
+                            }}
+                          >
+                            12:45
+                          </span>
+                          <span className="block pt-1.5 px-0.5 text-[10.5px] uppercase tracking-wide">
+                            {option.name}
+                          </span>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Color theme selectors dashboard */}
                 <div className="space-y-2">
                   <span className="text-xs text-neutral-400 uppercase tracking-widest block flex items-center gap-1.5 font-bold">
@@ -701,13 +755,17 @@ export default function App() {
                               : "border-neutral-900 hover:border-neutral-800 text-neutral-500 hover:text-neutral-400"
                           }`}
                           style={{
-                            borderColor: isSelected ? theme.accent : undefined,
+                            borderColor: isSelected ? accent.hex : undefined,
                           }}
                         >
                           <span className="flex items-center gap-2">
                             <span
                               className="w-2.5 h-2.5 rounded-full"
-                              style={{ backgroundColor: theme.accent }}
+                              style={{
+                                backgroundColor: scene.light
+                                  ? theme.accentOnLight
+                                  : theme.accent,
+                              }}
                             />
                             {theme.name}
                           </span>
@@ -728,8 +786,8 @@ export default function App() {
                     <Eye className="w-4 h-4" />
                     Backdrop Visualizer Node
                   </span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(["orbit", "grid", "starfield"] as const).map((bgType) => {
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {BACKGROUNDS.map((bgType) => {
                       const isSelected = settings.activeBackground === bgType;
                       return (
                         <motion.button
@@ -760,7 +818,7 @@ export default function App() {
                     Clock Face Style
                   </span>
                   <div className="grid grid-cols-3 gap-1.5">
-                    {(["cyber", "minimal", "analog"] as const).map((style) => {
+                    {CLOCK_STYLES.map((style) => {
                       const isSelected = settings.clockStyle === style;
                       return (
                         <motion.button
@@ -816,7 +874,7 @@ export default function App() {
                           {isSelected && (
                             <Check
                               className="w-3 h-3 shrink-0"
-                              style={{ color: currentTheme.accent }}
+                              style={{ color: accent.hex }}
                             />
                           )}
                         </motion.button>
@@ -902,9 +960,7 @@ export default function App() {
                               : "border-neutral-900 text-neutral-500 hover:text-neutral-400"
                           }`}
                           style={{
-                            borderColor: isSelected
-                              ? currentTheme.accent
-                              : undefined,
+                            borderColor: isSelected ? accent.hex : undefined,
                           }}
                         >
                           {engine.name}
@@ -933,7 +989,7 @@ export default function App() {
                     />
                     <ToggleTrack
                       checked={settings.timeFormat24h}
-                      accent={currentTheme.accent}
+                      accent={accent.hex}
                     />
                   </label>
 
@@ -950,7 +1006,7 @@ export default function App() {
                     />
                     <ToggleTrack
                       checked={settings.showSeconds}
-                      accent={currentTheme.accent}
+                      accent={accent.hex}
                     />
                   </label>
 
@@ -967,7 +1023,7 @@ export default function App() {
                     />
                     <ToggleTrack
                       checked={settings.showHexClock}
-                      accent={currentTheme.accent}
+                      accent={accent.hex}
                     />
                   </label>
 
@@ -989,7 +1045,7 @@ export default function App() {
                     />
                     <ToggleTrack
                       checked={!!settings.showWorkProgress}
-                      accent={currentTheme.accent}
+                      accent={accent.hex}
                     />
                   </label>
 
@@ -1010,7 +1066,7 @@ export default function App() {
                             if (e.target.value)
                               updateSettingField("workStart", e.target.value);
                           }}
-                          className="w-24 bg-neutral-900 border border-neutral-800 rounded p-1 text-center outline-none text-white focus:border-neutral-700 text-[10.5px] [color-scheme:dark]"
+                          className="w-24 bg-neutral-900 border border-neutral-800 rounded p-1 text-center outline-none text-white focus:border-neutral-700 text-[10.5px] [color-scheme:var(--scheme)]"
                         />
                       </div>
                       <div className="flex flex-col">
@@ -1024,7 +1080,7 @@ export default function App() {
                             if (e.target.value)
                               updateSettingField("workEnd", e.target.value);
                           }}
-                          className="w-24 bg-neutral-900 border border-neutral-800 rounded p-1 text-center outline-none text-white focus:border-neutral-700 text-[10.5px] [color-scheme:dark]"
+                          className="w-24 bg-neutral-900 border border-neutral-800 rounded p-1 text-center outline-none text-white focus:border-neutral-700 text-[10.5px] [color-scheme:var(--scheme)]"
                         />
                       </div>
                     </div>
@@ -1039,7 +1095,7 @@ export default function App() {
                   <span className="text-[11px] text-neutral-400 uppercase tracking-widest block font-bold flex items-center gap-1.5">
                     <FolderSync
                       className="w-3.5 h-3.5"
-                      style={{ color: currentTheme.accent }}
+                      style={{ color: accent.hex }}
                     />
                     TELEMETRY CALIBRATION BACKUP
                   </span>

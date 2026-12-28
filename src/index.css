@@ -2,11 +2,190 @@
    to) a font CDN and renders the same offline. */
 @import "@fontsource-variable/inter/wght.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
+@import "@fontsource-variable/space-grotesk/wght.css";
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", monospace;
+}
+
+/* The active accent colour as Tailwind utilities (text-accent, border-accent/50, ...).
+   --glow-rgb is set on the app root from the chosen theme. */
+@theme inline {
+  --color-accent: rgb(var(--glow-rgb));
+}
+
+/* Scenes. Each one redefines the page colour, the glass, and Tailwind's own neutral,
+   radius and font variables, so every component picks it up without knowing about it. */
+[data-scene] {
+  --page-bg: #050506;
+  --page-text: #a0a0a5;
+  --glass-rgb: 13, 15, 19;
+  --rim-rgb: 255, 255, 255;
+  --shadow-rgb: 0, 0, 0;
+  --grid-opacity: 0.035;
+  --scheme: dark;
+}
+
+/* Deep navy drafting paper: square corners, thin numerals, a visible grid */
+[data-scene="blueprint"] {
+  --page-bg: #0a2342;
+  --page-text: #9dbbe0;
+  --glass-rgb: 11, 40, 76;
+  --shadow-rgb: 2, 12, 28;
+  --grid-opacity: 0.075;
+  --color-neutral-50: #f3f8ff;
+  --color-neutral-100: #e6f0fd;
+  --color-neutral-200: #d2e3f8;
+  --color-neutral-300: #b9d1ee;
+  --color-neutral-400: #98b8de;
+  --color-neutral-500: #7b9fcb;
+  --color-neutral-600: #5f86b5;
+  --color-neutral-700: #3f6796;
+  --color-neutral-800: #2a4d78;
+  --color-neutral-900: #17375f;
+  --color-neutral-950: #0d2a4e;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+}
+
+/* Warm charcoal and copper: rounder corners, soft geometric numerals */
+[data-scene="ember"] {
+  --page-bg: #15100d;
+  --page-text: #b3a398;
+  --glass-rgb: 30, 22, 17;
+  --rim-rgb: 255, 226, 204;
+  --grid-opacity: 0;
+  --clock-font: "Space Grotesk Variable", sans-serif;
+  --color-white: #fff6ee;
+  --color-neutral-50: #faf6f2;
+  --color-neutral-100: #f2ebe4;
+  --color-neutral-200: #e6dbd1;
+  --color-neutral-300: #cfc0b3;
+  --color-neutral-400: #ab9a8c;
+  --color-neutral-500: #857365;
+  --color-neutral-600: #64564b;
+  --color-neutral-700: #493d34;
+  --color-neutral-800: #312822;
+  --color-neutral-900: #201915;
+  --color-neutral-950: #140f0c;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.1rem;
+  --radius-2xl: 1.75rem;
+}
+
+/* Pale and airy. The neutral scale runs backwards, and "white" is dark ink, so text and
+   hairlines written for a dark page stay legible. */
+[data-scene="arctic"] {
+  --page-bg: #e6edf3;
+  --page-text: #4a5d6e;
+  --glass-rgb: 255, 255, 255;
+  --glass-tint: 0.5;
+  --shadow-rgb: 70, 100, 125;
+  --shadow-alpha: 0.45;
+  --grid-opacity: 0.03;
+  --scheme: light;
+  --clock-font: "Inter Variable", sans-serif;
+  --color-white: #0b1722;
+  --color-neutral-50: #0b1722;
+  --color-neutral-100: #14212d;
+  --color-neutral-200: #1d2c3a;
+  --color-neutral-300: #2f4151;
+  --color-neutral-400: #46596a;
+  --color-neutral-500: #566a7c;
+  --color-neutral-600: #6b7e8f;
+  --color-neutral-700: #a3b3c0;
+  --color-neutral-800: #c7d3dd;
+  --color-neutral-900: #dfe8ef;
+  --color-neutral-950: #f4f8fb;
+  --color-emerald-400: #047857;
+  --color-rose-400: #be123c;
+  --color-rose-950: #f9dbe1;
+}
+
+/* Clock numerals follow the scene's font; equal-width digits stop them shifting */
+.clock-digits {
+  font-family: var(--clock-font, var(--font-mono));
+  font-variant-numeric: tabular-nums;
+}
+[data-scene="blueprint"] .clock-digits span {
+  font-weight: 300;
+}
+
+/* Outlined numerals. The stroke is painted first and the page colour over it, which
+   hides the seams where a variable font's shapes overlap inside a glyph. */
+.outline-digits {
+  color: var(--page-bg);
+  -webkit-text-stroke: 5px rgb(var(--glow-rgb));
+  paint-order: stroke fill;
+}
+
+/* Split-flap card (components/FlipDigits.tsx): two halves, each a window onto the same
+   full-height digit. */
+.flap {
+  position: relative;
+  display: inline-block;
+  width: 0.78em;
+  height: 1.2em;
+  line-height: 1.2em;
+  border-radius: 0.1em;
+  box-shadow: 0 0.08em 0.2em -0.06em rgba(var(--shadow-rgb), 0.7);
+}
+.flap-half {
+  position: absolute;
+  inset-inline: 0;
+  height: calc(50% - 0.5px);
+  overflow: hidden;
+  background: var(--color-neutral-900);
+  backface-visibility: hidden;
+}
+.flap-half > span {
+  position: absolute;
+  inset-inline: 0;
+  height: 1.2em;
+  text-align: center;
+}
+.flap-top {
+  top: 0;
+  border-radius: 0.1em 0.1em 0 0;
+  background: color-mix(
+    in oklab,
+    var(--color-neutral-900) 80%,
+    var(--color-neutral-800)
+  );
+  transform-origin: bottom;
+}
+.flap-top > span {
+  top: 0;
+}
+.flap-bottom {
+  bottom: 0;
+  border-radius: 0 0 0.1em 0.1em;
+  transform-origin: top;
+}
+.flap-bottom > span {
+  bottom: 0;
+}
+@keyframes flap-fall {
+  to {
+    transform: perspective(5em) rotateX(-90deg);
+  }
+}
+@keyframes flap-land {
+  from {
+    transform: perspective(5em) rotateX(90deg);
+  }
+}
+.flap-fall {
+  animation: flap-fall 0.18s ease-in both;
+}
+.flap-land {
+  animation: flap-land 0.22s ease-out 0.18s both;
 }
 
 /* Custom scrollbar configurations */
@@ -25,11 +204,11 @@
   background: transparent;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #262626;
+  background: var(--color-neutral-800);
   border-radius: 9px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: #404040;
+  background: var(--color-neutral-700);
 }
 
 @layer components {
@@ -47,17 +226,17 @@
         rgba(255, 255, 255, 0) 52%,
         rgba(255, 255, 255, 0.025) 100%
       ),
-      rgba(13, 15, 19, var(--glass-tint, 0.3));
+      rgba(var(--glass-rgb), var(--glass-tint, 0.3));
     backdrop-filter: blur(var(--glass-blur, 7px)) saturate(135%)
       brightness(1.05);
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.17),
-      inset 1px 0 0.5px rgba(255, 255, 255, 0.04),
-      inset -1px 0 0.5px rgba(255, 255, 255, 0.02),
-      inset 0 -1px 0.5px rgba(255, 255, 255, 0.05),
-      inset 0 0 16px rgba(255, 255, 255, 0.03),
+      inset 0 1px 0.5px rgba(var(--rim-rgb), 0.17),
+      inset 1px 0 0.5px rgba(var(--rim-rgb), 0.04),
+      inset -1px 0 0.5px rgba(var(--rim-rgb), 0.02),
+      inset 0 -1px 0.5px rgba(var(--rim-rgb), 0.05),
+      inset 0 0 16px rgba(var(--rim-rgb), 0.03),
       inset 0 -12px 20px -14px rgba(var(--glow-rgb), 0.09),
-      0 18px 40px -20px rgba(0, 0, 0, 0.9);
+      0 18px 40px -20px rgba(var(--shadow-rgb), var(--shadow-alpha, 0.9));
   }
 
   /* Cursor light: a highlight that follows the pointer across a panel's surface

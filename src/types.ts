@@ -21,25 +21,24 @@ export interface SearchEngine {
   icon: string; // Lucide icon name
 }
 
-export interface SystemTheme {
-  id: string;
-  name: string;
-  primary: string; // Tailwind custom theme color (e.g., "emerald-400")
-  secondary: string; // Secondary tech color
-  accent: string; // Accent light
-  bgClass: string; // Background radial gradient styling
-  terminalColor: string; // Color code for terminal aesthetics
+export type SceneId = "netgrid" | "blueprint" | "ember" | "arctic";
+
+// The parts of a look that can be changed on their own within a scene
+export interface SceneLook {
+  themeId: string;
+  activeBackground: "orbit" | "topography" | "starfield" | "grid";
+  clockStyle: "cyber" | "minimal" | "analog" | "flip" | "outline";
 }
 
-export interface UserSettings {
+export interface UserSettings extends SceneLook {
   userName: string;
-  themeId: string;
+  sceneId: SceneId;
+  // What each scene was last set to, restored when switching back to it
+  sceneLooks: Partial<Record<SceneId, SceneLook>>;
   timeFormat24h: boolean;
   showSeconds: boolean;
   searchEngineId: string;
   showHexClock: boolean;
-  activeBackground: "orbit" | "starfield" | "grid";
-  clockStyle: "cyber" | "minimal" | "analog";
   aiPortalIds: string[];
   showWorkProgress?: boolean;
   workStart?: string;

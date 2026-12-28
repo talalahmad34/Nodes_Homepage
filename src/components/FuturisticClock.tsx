@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useRef, type CSSProperties } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Globe, Wifi, Cpu } from "lucide-react";
+import FlipDigits from "./FlipDigits";
 import { UserSettings } from "../types";
 import { useAnimatedNumber } from "../lib/useAnimatedNumber";
 import { trackCursorLight } from "../lib/cursorLight";
@@ -20,21 +21,11 @@ interface ShiftProgress {
   text: string;
 }
 
-interface ClockColors {
-  text: string;
-  glow: string;
-  border: string;
-  bgGlow: string;
-  accentBg: string;
-  accentText: string;
-}
-
 // Shared per-face inputs — every clock style renders from the same live values,
 // so switching styles never loses or resets telemetry state.
 interface ClockFaceProps {
   settings: UserSettings;
   time: Date;
-  colors: ClockColors;
   formattedHours: string;
   formattedMins: string;
   formattedSecs: string;
@@ -88,7 +79,6 @@ function RollingDigits({ value }: { value: string }) {
 // and an optional binary-matrix readout underneath.
 function CyberFace({
   settings,
-  colors,
   formattedHours,
   formattedMins,
   formattedSecs,
@@ -115,7 +105,7 @@ function CyberFace({
 
       {/* Dynamic Scanline background gradient */}
       <div
-        className={`absolute inset-0 bg-gradient-to-b ${colors.bgGlow} to-transparent pointer-events-none opacity-30`}
+        className={`absolute inset-0 bg-gradient-to-b from-accent/5 to-transparent pointer-events-none opacity-30`}
       />
 
       {/* Date visual header */}
@@ -124,31 +114,25 @@ function CyberFace({
           {formatFullDate()}
           <span className="flex h-2 w-2 relative">
             <span
-              className={`animate-ping absolute inline-flex h-full w-full rounded-full ${colors.accentBg} opacity-75`}
+              className={`animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75`}
             ></span>
             <span
-              className={`relative inline-flex rounded-full h-2 w-2 ${colors.accentBg}`}
+              className={`relative inline-flex rounded-full h-2 w-2 bg-accent`}
             ></span>
           </span>
         </div>
 
         {/* Dash signal bar from Elegant Dark design */}
         <div className="flex gap-1.5 items-center mt-1">
-          <div
-            className={`h-1 w-8 opacity-30 rounded-full ${colors.accentBg}`}
-          ></div>
-          <div
-            className={`h-1 w-20 opacity-60 rounded-full ${colors.accentBg}`}
-          ></div>
-          <div
-            className={`h-1 w-4 opacity-10 rounded-full ${colors.accentBg}`}
-          ></div>
+          <div className={`h-1 w-8 opacity-30 rounded-full bg-accent`}></div>
+          <div className={`h-1 w-20 opacity-60 rounded-full bg-accent`}></div>
+          <div className={`h-1 w-4 opacity-10 rounded-full bg-accent`}></div>
         </div>
       </div>
 
       {/* The Digital Clock Face */}
       <div
-        className="flex items-baseline font-mono z-10 select-none pb-1 relative boot-flicker"
+        className="flex items-baseline font-mono z-10 select-none pb-1 relative boot-flicker clock-digits"
         id="clock-timestamp-readout"
       >
         <span
@@ -199,7 +183,7 @@ function CyberFace({
             <div className="flex flex-col items-start">
               <span className="text-neutral-500 font-bold">SHIFT PROGRESS</span>
               <span
-                className={`${colors.text} font-bold font-mono text-xs sm:text-sm mt-0.5 animate-pulse`}
+                className={`text-accent font-bold font-mono text-xs sm:text-sm mt-0.5 animate-pulse`}
               >
                 {shift?.text}
               </span>
@@ -216,7 +200,7 @@ function CyberFace({
 
         {/* Core System Identity icon */}
         <div className="flex items-center space-x-1.5 border border-neutral-800/80 px-2.5 py-1 rounded-lg bg-neutral-950/20 text-xs font-mono text-neutral-300 font-bold">
-          <Cpu className={`w-4 h-4 ${colors.text} animate-pulse`} />
+          <Cpu className={`w-4 h-4 text-accent animate-pulse`} />
           <span>LINK-V4 ACTIVE</span>
         </div>
 
@@ -242,7 +226,7 @@ function CyberFace({
                   key={bitIdx}
                   className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${
                     bit === "1"
-                      ? `${colors.accentBg} shadow-[0_0_6px_var(--color-theme)] scale-110`
+                      ? `bg-accent shadow-[0_0_6px_rgb(var(--glow-rgb))] scale-110`
                       : "bg-neutral-800 border border-neutral-700/20"
                   }`}
                 />
@@ -259,24 +243,18 @@ function CyberFace({
 const RIM_CIRCUMFERENCE = 2 * Math.PI * 94;
 
 // Compact work-shift tracker for the faces that have no telemetry footer to put it in.
-function ShiftReadout({
-  shift,
-  colors,
-}: {
-  shift: ShiftProgress;
-  colors: ClockColors;
-}) {
+function ShiftReadout({ shift }: { shift: ShiftProgress }) {
   return (
     <div className="mt-3 flex flex-col items-center gap-1.5 font-mono z-10">
       <div className="text-[10px] tracking-[0.25em] uppercase text-neutral-500">
         Shift{" "}
-        <span className={`${colors.text} font-bold tracking-wider`}>
+        <span className={`text-accent font-bold tracking-wider`}>
           {shift.text}
         </span>
       </div>
       <div className="h-0.5 w-40 rounded-full bg-neutral-800 overflow-hidden">
         <div
-          className={`h-full rounded-full ${colors.accentBg} transition-[width] duration-700`}
+          className={`h-full rounded-full bg-accent transition-[width] duration-700`}
           style={{ width: `${shift.pct}%` }}
         />
       </div>
@@ -288,7 +266,6 @@ function ShiftReadout({
 // just the digits, the date, and a thin accent divider.
 function MinimalFace({
   settings,
-  colors,
   formattedHours,
   formattedMins,
   formattedSecs,
@@ -304,7 +281,7 @@ function MinimalFace({
       style={CLOCK_GLASS_STYLE}
     >
       <div
-        className="flex items-baseline font-mono z-10 select-none boot-flicker"
+        className="flex items-baseline font-mono z-10 select-none boot-flicker clock-digits"
         id="clock-timestamp-readout"
       >
         <span className="text-6xl sm:text-7xl md:text-8xl font-light tracking-tight text-white">
@@ -328,28 +305,20 @@ function MinimalFace({
         )}
       </div>
 
-      <div
-        className={`h-px w-16 my-3 ${colors.accentBg} opacity-50 rounded-full`}
-      />
+      <div className={`h-px w-16 my-3 bg-accent opacity-50 rounded-full`} />
 
       <span className="text-[11px] sm:text-xs font-mono tracking-[0.35em] text-neutral-500 uppercase">
         {formatFullDate()}
       </span>
 
-      {shift && <ShiftReadout shift={shift} colors={colors} />}
+      {shift && <ShiftReadout shift={shift} />}
     </div>
   );
 }
 
 // A literal analog face — SVG hands driven by the same `time` value everything
 // else reads from, so it never drifts out of sync with the digital styles.
-function AnalogFace({
-  settings,
-  time,
-  colors,
-  formatFullDate,
-  shift,
-}: ClockFaceProps) {
+function AnalogFace({ settings, time, formatFullDate, shift }: ClockFaceProps) {
   const hours = time.getHours() % 12;
   const mins = time.getMinutes();
   const secs = time.getSeconds();
@@ -357,15 +326,6 @@ function AnalogFace({
   const hourDeg = hours * 30 + mins * 0.5;
   const minDeg = mins * 6 + secs * 0.1;
   const secDeg = secs * 6;
-
-  const accentHex =
-    {
-      "text-emerald-400": "#34d399",
-      "text-cyan-400": "#22d3ee",
-      "text-amber-400": "#fbbf24",
-      "text-purple-400": "#c084fc",
-      "text-rose-400": "#fb7185",
-    }[colors.text] ?? "#34d399";
 
   const tickMarks = Array.from({ length: 12 }, (_, i) => i);
 
@@ -387,7 +347,7 @@ function AnalogFace({
           cy="100"
           r="94"
           fill="none"
-          stroke="rgba(255,255,255,0.12)"
+          className="stroke-white/12"
           strokeWidth="2"
         />
         {/* Shift progress traced clockwise around the rim from 12 o'clock */}
@@ -397,7 +357,7 @@ function AnalogFace({
             cy="100"
             r="94"
             fill="none"
-            stroke={accentHex}
+            className="stroke-accent"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeDasharray={`${(shift.pct / 100) * RIM_CIRCUMFERENCE} ${RIM_CIRCUMFERENCE}`}
@@ -415,7 +375,7 @@ function AnalogFace({
               y1={isMajor ? 12 : 16}
               x2="100"
               y2="22"
-              stroke={isMajor ? "#e5e5e5" : "rgba(255,255,255,0.3)"}
+              className={isMajor ? "stroke-neutral-200" : "stroke-white/30"}
               strokeWidth={isMajor ? 2.5 : 1.5}
               transform={`rotate(${angle} 100 100)`}
             />
@@ -428,7 +388,7 @@ function AnalogFace({
           y1="100"
           x2="100"
           y2="58"
-          stroke="#ffffff"
+          className="stroke-white"
           strokeWidth="5"
           strokeLinecap="round"
           transform={`rotate(${hourDeg} 100 100)`}
@@ -439,7 +399,7 @@ function AnalogFace({
           y1="100"
           x2="100"
           y2="34"
-          stroke="#e5e5e5"
+          className="stroke-neutral-200"
           strokeWidth="3.5"
           strokeLinecap="round"
           transform={`rotate(${minDeg} 100 100)`}
@@ -451,20 +411,109 @@ function AnalogFace({
             y1="112"
             x2="100"
             y2="26"
-            stroke={accentHex}
+            className="stroke-accent"
             strokeWidth="1.5"
             strokeLinecap="round"
             transform={`rotate(${secDeg} 100 100)`}
           />
         )}
-        <circle cx="100" cy="100" r="4.5" fill={accentHex} />
+        <circle cx="100" cy="100" r="4.5" className="fill-accent" />
       </svg>
 
       <span className="mt-3 text-[11px] sm:text-xs font-mono tracking-[0.35em] text-neutral-500 uppercase z-10">
         {formatFullDate()}
       </span>
 
-      {shift && <ShiftReadout shift={shift} colors={colors} />}
+      {shift && <ShiftReadout shift={shift} />}
+    </div>
+  );
+}
+
+// A split-flap departure board: each digit is a hinged card that flips over.
+function FlipFace({
+  settings,
+  formattedHours,
+  formattedMins,
+  formattedSecs,
+  period,
+  formatFullDate,
+  shift,
+}: ClockFaceProps) {
+  return (
+    <div
+      className="relative w-full py-7 sm:py-9 px-6 rounded-2xl border border-white/[0.07] glass-panel cursor-light boot-panel flex flex-col items-center justify-center overflow-hidden z-10"
+      id="clock-shield"
+      onMouseMove={trackCursorLight}
+      style={CLOCK_GLASS_STYLE}
+    >
+      <div
+        className="flex items-end gap-3 sm:gap-5 font-mono font-semibold text-white text-6xl sm:text-7xl md:text-8xl z-10 select-none boot-flicker clock-digits"
+        id="clock-timestamp-readout"
+      >
+        <FlipDigits value={formattedHours} />
+        <FlipDigits value={formattedMins} />
+        {settings.showSeconds && (
+          <span className="text-3xl sm:text-4xl md:text-5xl text-accent">
+            <FlipDigits value={formattedSecs} />
+          </span>
+        )}
+        {!settings.timeFormat24h && (
+          <span className="text-sm tracking-widest text-neutral-400 pb-1">
+            {period}
+          </span>
+        )}
+      </div>
+
+      <span className="mt-5 text-xs sm:text-sm font-mono tracking-[0.3em] text-neutral-400 uppercase">
+        {formatFullDate()}
+      </span>
+
+      {shift && <ShiftReadout shift={shift} />}
+    </div>
+  );
+}
+
+// Oversized outlined numerals drawn straight onto the backdrop, with no panel.
+function OutlineFace({
+  settings,
+  formattedHours,
+  formattedMins,
+  formattedSecs,
+  period,
+  formatFullDate,
+  shift,
+}: ClockFaceProps) {
+  return (
+    <div
+      className="relative w-full py-2 px-2 boot-panel flex flex-col items-center justify-center z-10"
+      id="clock-shield"
+    >
+      <div
+        className="flex items-baseline font-mono font-bold leading-none text-[5.5rem] sm:text-[8.5rem] md:text-[11rem] tracking-tight select-none boot-flicker clock-digits"
+        id="clock-timestamp-readout"
+      >
+        <span className="outline-digits">
+          {formattedHours}:{formattedMins}
+        </span>
+        {(settings.showSeconds || !settings.timeFormat24h) && (
+          <span className="flex flex-col ml-3 text-2xl sm:text-3xl md:text-4xl leading-tight text-accent">
+            {!settings.timeFormat24h && (
+              <span className="text-sm sm:text-base tracking-widest text-neutral-400">
+                {period}
+              </span>
+            )}
+            {settings.showSeconds && (
+              <span className="w-[1.3em]">{formattedSecs}</span>
+            )}
+          </span>
+        )}
+      </div>
+
+      <span className="mt-2 text-xs sm:text-sm font-mono tracking-[0.35em] text-neutral-300 uppercase">
+        {formatFullDate()}
+      </span>
+
+      {shift && <ShiftReadout shift={shift} />}
     </div>
   );
 }
@@ -476,30 +525,37 @@ export default function FuturisticClock({ settings }: FuturisticClockProps) {
   const [packetRx, setPacketRx] = useState(3894);
   const [cpuUsageSim, setCpuUsageSim] = useState(18);
 
-  // Tracks the last second the simulated readouts were refreshed, so the interval
-  // below doesn't need to read the previous `time` state.
-  const lastTelemetrySecondRef = useRef(-1);
-
+  // Ticks once per second, re-aimed at the next second boundary each time so the
+  // display can't drift or skip. Stops while the tab is hidden and catches up on return.
   useEffect(() => {
-    const timer = setInterval(() => {
-      const nextTime = new Date();
-      setTime(nextTime);
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-      const nextSeconds = nextTime.getSeconds();
-      if (
-        nextSeconds !== lastTelemetrySecondRef.current &&
-        nextSeconds % 15 === 0
-      ) {
-        lastTelemetrySecondRef.current = nextSeconds;
+    const tick = () => {
+      const now = new Date();
+      setTime(now);
 
+      if (now.getSeconds() % 15 === 0) {
         setPingSim(Math.floor(Math.random() * 8) + 8);
         setCpuUsageSim(Math.floor(Math.random() * 15) + 10);
         setPacketTx((prev) => prev + Math.floor(Math.random() * 5) + 1);
         setPacketRx((prev) => prev + Math.floor(Math.random() * 12) + 2);
       }
-    }, 250);
 
-    return () => clearInterval(timer);
+      // A few ms past the boundary, so an early timer can't show the old second
+      timer = setTimeout(tick, 1005 - now.getMilliseconds());
+    };
+
+    const handleVisibility = () => {
+      clearTimeout(timer);
+      if (!document.hidden) tick();
+    };
+
+    handleVisibility();
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   // Telemetry readouts ease toward each new simulated value rather than jumping.
@@ -588,91 +644,9 @@ export default function FuturisticClock({ settings }: FuturisticClockProps) {
     }
   };
 
-  // Theme color styling mappings
-  const getColorClasses = (): ClockColors => {
-    switch (settings.themeId) {
-      case "emerald":
-        return {
-          text: "text-emerald-400",
-          glow: "shadow-emerald-500/10",
-          border: "border-emerald-500/20",
-          bgGlow: "from-emerald-500/5",
-          accentBg: "bg-emerald-500",
-          accentText: "text-emerald-300",
-        };
-      case "cyan":
-        return {
-          text: "text-cyan-400",
-          glow: "shadow-cyan-500/10",
-          border: "border-cyan-500/20",
-          bgGlow: "from-cyan-500/5",
-          accentBg: "bg-cyan-500",
-          accentText: "text-cyan-300",
-        };
-      case "amber":
-        return {
-          text: "text-amber-400",
-          glow: "shadow-amber-500/10",
-          border: "border-amber-500/20",
-          bgGlow: "from-amber-500/5",
-          accentBg: "bg-amber-500",
-          accentText: "text-amber-300",
-        };
-      case "purple":
-        return {
-          text: "text-purple-400",
-          glow: "shadow-purple-500/10",
-          border: "border-purple-500/20",
-          bgGlow: "from-purple-500/5",
-          accentBg: "bg-purple-500",
-          accentText: "text-purple-300",
-        };
-      case "rose":
-        return {
-          text: "text-rose-400",
-          glow: "shadow-rose-500/10",
-          border: "border-rose-500/20",
-          bgGlow: "from-rose-500/5",
-          accentBg: "bg-rose-500",
-          accentText: "text-rose-300",
-        };
-      default:
-        return {
-          text: "text-emerald-400",
-          glow: "shadow-emerald-500/10",
-          border: "border-emerald-500/20",
-          bgGlow: "from-emerald-500/5",
-          accentBg: "bg-emerald-500",
-          accentText: "text-emerald-300",
-        };
-    }
-  };
-
-  const colors = getColorClasses();
-
-  const getThemeBorderColor = () => {
-    switch (settings.themeId) {
-      case "emerald":
-        return "border-emerald-500/50";
-      case "cyan":
-        return "border-cyan-500/50";
-      case "amber":
-        return "border-amber-500/50";
-      case "purple":
-        return "border-purple-500/50";
-      case "rose":
-        return "border-rose-500/50";
-      default:
-        return "border-cyan-500/50";
-    }
-  };
-
-  const themeCornerBorder = getThemeBorderColor();
-
   const faceProps: ClockFaceProps = {
     settings,
     time,
-    colors,
     formattedHours,
     formattedMins,
     formattedSecs,
@@ -692,10 +666,10 @@ export default function FuturisticClock({ settings }: FuturisticClockProps) {
       {/* Decorative Outer Tech Frames from Elegant Dark guidelines */}
       <div className="absolute -inset-2 border border-neutral-800/20 rounded-xl pointer-events-none -z-10"></div>
       <div
-        className={`absolute -top-2 -left-2 w-10 h-10 border-t-2 border-l-2 ${themeCornerBorder} pointer-events-none -z-10`}
+        className={`absolute -top-2 -left-2 w-10 h-10 border-t-2 border-l-2 border-accent/50 pointer-events-none -z-10`}
       ></div>
       <div
-        className={`absolute -bottom-2 -right-2 w-10 h-10 border-b-2 border-r-2 ${themeCornerBorder} pointer-events-none -z-10`}
+        className={`absolute -bottom-2 -right-2 w-10 h-10 border-b-2 border-r-2 border-accent/50 pointer-events-none -z-10`}
       ></div>
 
       {/* Top micro coordinates strip */}
@@ -731,6 +705,10 @@ export default function FuturisticClock({ settings }: FuturisticClockProps) {
         <MinimalFace {...faceProps} />
       ) : settings.clockStyle === "analog" ? (
         <AnalogFace {...faceProps} />
+      ) : settings.clockStyle === "flip" ? (
+        <FlipFace {...faceProps} />
+      ) : settings.clockStyle === "outline" ? (
+        <OutlineFace {...faceProps} />
       ) : (
         <CyberFace {...faceProps} />
       )}

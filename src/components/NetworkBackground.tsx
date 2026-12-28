@@ -5,7 +5,10 @@
 
 import React, { useEffect, useRef } from "react";
 import { canvasBootProgress } from "../lib/boot";
+import { hexToRgb } from "../lib/looks";
 import { onPulse } from "../lib/pulseBus";
+import { traceContours } from "../lib/topography";
+import { UserSettings } from "../types";
 
 interface Particle {
   x: number;
@@ -88,31 +91,29 @@ const ORBIT_BLIP_FADE = 2.4; // seconds a contact stays lit
 // capped: beyond 2x the extra pixels cost fill time without being visible.
 const MAX_PIXEL_RATIO = 2;
 
-type BackgroundType = "orbit" | "starfield" | "grid";
+type BackgroundType = UserSettings["activeBackground"];
 
-const THEME_COLORS: Record<string, { primary: string; rgb: string }> = {
-  "emerald-400": { primary: "#34d399", rgb: "52, 211, 153" },
-  "cyan-400": { primary: "#22d3ee", rgb: "34, 211, 238" },
-  "amber-400": { primary: "#fbbf24", rgb: "251, 191, 36" },
-  "purple-400": { primary: "#c084fc", rgb: "192, 132, 252" },
-  "rose-400": { primary: "#fb7185", rgb: "251, 113, 133" },
-};
+// How often the terrain's lines are retraced; frames in between reuse the last trace.
+// Its own drift is only a few pixels a second, so the faster rate is kept for when the
+// cursor or a click ripple is moving it.
+const TOPO_IDLE_TRACE_MS = 100;
+const TOPO_ACTIVE_TRACE_MS = 1000 / 30;
+const TOPO_LIT_RADIUS = 210; // px, how far the cursor brightens the lines
+const TOPO_SETTLE_MS = 1200; // stay at the faster rate this long after the last move
 
 interface NetworkBackgroundProps {
-  type?: BackgroundType;
-  colorTheme: string; // Tailwind color name, e.g. "cyan-400"
+  type: BackgroundType;
+  accent: string; // hex
+  light: boolean; // the scene has a pale page, so neutral marks are drawn dark
 }
 
 export default function NetworkBackground({
-  type = "orbit",
-  colorTheme,
+  type: bgType,
+  accent,
+  light,
 }: NetworkBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-
-  // Coerce raw type to make sure it is always stable and defaults to orbit
-  const bgType: BackgroundType =
-    type === "starfield" || type === "grid" ? type : "orbit";
 
   // Store mouse coordinates
   const mouseRef = useRef({ x: -1000, y: -1000, active: false });
@@ -131,7 +132,8 @@ export default function NetworkBackground({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const colors = THEME_COLORS[colorTheme] ?? THEME_COLORS["emerald-400"];
+    const colors = { primary: accent, rgb: hexToRgb(accent) };
+    const ink = light ? "20, 38, 54" : "255, 255, 255";
 
     let animationFrameId: number;
     // Canvas size in CSS pixels. The backing store is larger on HiDPI screens, and
@@ -267,8 +269,7 @@ export default function NetworkBackground({
         for (let i = 0; i < AMBIENT_RUNNER_COUNT; i++) {
           runners.push(spawnAmbientRunner(width, height));
         }
-      } else {
-        // Starfield
+      } else if (bgType === "starfield") {
         for (let i = 0; i < STAR_COUNT; i++) {
           particles.push({
             x: Math.random() * width,
@@ -276,7 +277,7 @@ export default function NetworkBackground({
             vx: 0,
             vy: -(Math.random() * 0.4 + 0.1), // Float upwards
             radius: Math.random() * 1.8 + 0.3,
-            color: Math.random() > 0.3 ? colors.primary : "#ffffff",
+            color: Math.random() > 0.3 ? colors.primary : `rgb(${ink})`,
           });
         }
       }
@@ -534,6 +535,91 @@ export default function NetworkBackground({
       ctx.globalAlpha = 1;
     };
 
+    // The terrain is drawn to its own layer each time it's traced, so the frames in
+    // between only have to copy one image.
+    const topoLayer = document.createElement("canvas");
+    const topoCtx = topoLayer.getContext("2d");
+    let tracedAt = 0;
+    let movedAt = 0;
+    let lastMouse = { x: 0, y: 0 };
+    // The raised hill trails the pointer rather than snapping to it
+    const topoCursor = { x: 0, y: 0, strength: 0 };
+
+    const renderTerrain = (layer: CanvasRenderingContext2D, now: number) => {
+      const mouse = mouseRef.current;
+      if (mouse.active) {
+        const follow = topoCursor.strength < 0.02 ? 1 : 0.16;
+        topoCursor.x += (mouse.x - topoCursor.x) * follow;
+        topoCursor.y += (mouse.y - topoCursor.y) * follow;
+      }
+      topoCursor.strength +=
+        ((mouse.active ? 1 : 0) - topoCursor.strength) * 0.08;
+      const { x, y, strength } = topoCursor;
+
+      const { minor, major } = traceContours(
+        viewW,
+        viewH,
+        now / 1000,
+        topoCursor,
+        strength,
+        pulses,
+      );
+
+      // Assigning the size clears the layer and resets its context
+      topoLayer.width = canvas.width;
+      topoLayer.height = canvas.height;
+      layer.scale(canvas.width / viewW, canvas.height / viewH);
+
+      layer.lineWidth = 1;
+      layer.strokeStyle = `rgba(${colors.rgb}, ${light ? 0.2 : 0.15})`;
+      layer.stroke(minor);
+      layer.lineWidth = 1.4;
+      layer.strokeStyle = `rgba(${colors.rgb}, ${light ? 0.42 : 0.34})`;
+      layer.stroke(major);
+
+      // Lines brighten around the cursor
+      if (strength > 0.02) {
+        const lit = layer.createRadialGradient(x, y, 0, x, y, TOPO_LIT_RADIUS);
+        lit.addColorStop(0, `rgba(${colors.rgb}, ${0.55 * strength})`);
+        lit.addColorStop(1, `rgba(${colors.rgb}, 0)`);
+        layer.beginPath();
+        layer.rect(
+          x - TOPO_LIT_RADIUS,
+          y - TOPO_LIT_RADIUS,
+          TOPO_LIT_RADIUS * 2,
+          TOPO_LIT_RADIUS * 2,
+        );
+        layer.clip();
+        layer.strokeStyle = lit;
+        layer.lineWidth = 1.2;
+        layer.stroke(minor);
+        layer.stroke(major);
+      }
+    };
+
+    const drawTopography = (now: number, boot: number) => {
+      if (!topoCtx || canvas.width === 0 || canvas.height === 0) return;
+
+      const mouse = mouseRef.current;
+      if (mouse.x !== lastMouse.x || mouse.y !== lastMouse.y) {
+        lastMouse = { x: mouse.x, y: mouse.y };
+        movedAt = now;
+      }
+      const isActive = pulses.length > 0 || now - movedAt < TOPO_SETTLE_MS;
+      const interval = isActive ? TOPO_ACTIVE_TRACE_MS : TOPO_IDLE_TRACE_MS;
+      const isStale =
+        topoLayer.width !== canvas.width || topoLayer.height !== canvas.height;
+      // The 2ms slack keeps frame-time jitter from skipping a due trace
+      if (isStale || now - tracedAt >= interval - 2) {
+        renderTerrain(topoCtx, now);
+        tracedAt = now;
+      }
+
+      ctx.globalAlpha = boot;
+      ctx.drawImage(topoLayer, 0, 0, viewW, viewH);
+      ctx.globalAlpha = 1;
+    };
+
     const draw = (now: number) => {
       const w = viewW;
       const h = viewH;
@@ -542,7 +628,7 @@ export default function NetworkBackground({
       // Circuit-board lines for the "grid" variant, drawn bright enough that the
       // board reads as alive even before anything moves.
       if (bgType === "grid") {
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+        ctx.strokeStyle = `rgba(${ink}, 0.05)`;
         ctx.lineWidth = 1;
 
         // Vertical lines
@@ -595,6 +681,10 @@ export default function NetworkBackground({
 
       if (bgType === "orbit") {
         drawOrbit(now / 1000, canvasBootProgress(now));
+      }
+
+      if (bgType === "topography") {
+        drawTopography(now, canvasBootProgress(now));
       }
 
       // Drifting stars
@@ -673,7 +763,7 @@ export default function NetworkBackground({
           ctx.beginPath();
           ctx.arc(r.x, r.y, 5, 0, TAU);
           ctx.fill();
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = `rgb(${ink})`;
           ctx.beginPath();
           ctx.arc(r.x, r.y, 1.6, 0, TAU);
           ctx.fill();
@@ -798,7 +888,7 @@ export default function NetworkBackground({
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.radius * s.life * 2.4, 0, TAU);
         ctx.fill();
-        ctx.fillStyle = `rgba(255, 255, 255, ${s.life * 0.85})`;
+        ctx.fillStyle = `rgba(${ink}, ${s.life * 0.85})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.radius * s.life, 0, TAU);
         ctx.fill();
@@ -823,7 +913,7 @@ export default function NetworkBackground({
       }
 
       // Floating data center monitor overlay text
-      ctx.fillStyle = "rgba(255, 255, 255, 0.022)";
+      ctx.fillStyle = `rgba(${ink}, 0.022)`;
       ctx.font = '10px "JetBrains Mono Variable", monospace';
       ctx.fillText("[SYSTEM_ROOT_NODE: OK]", 20, h - 35);
       ctx.fillText(
@@ -849,7 +939,7 @@ export default function NetworkBackground({
       if (tileRescanTimer) clearTimeout(tileRescanTimer);
       clearTimeout(settleRescanTimer);
     };
-  }, [bgType, colorTheme]);
+  }, [bgType, accent, light]);
 
   // Fires a ripple (and, on the grid variant, a four-way circuit surge) at a point given
   // in viewport coordinates. Shared by direct canvas clicks and by pulses requested from
@@ -915,7 +1005,7 @@ export default function NetworkBackground({
   return (
     <div
       ref={containerRef}
-      className="absolute inset-0 w-full h-full -z-20 overflow-hidden pointer-events-auto bg-[#050506] select-none"
+      className="absolute inset-0 w-full h-full -z-20 overflow-hidden pointer-events-auto bg-[var(--page-bg)] select-none"
       onClick={handleCanvasClick}
       id="canvas-network-wrapper"
     >

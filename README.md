@@ -4,21 +4,22 @@
 [![Vite](https://img.shields.io/badge/Vite-6.x-646CFF.svg?logo=vite&logoColor=white)](https://vite.dev/)
 [![React](https://img.shields.io/badge/React-19.x-61DAFB.svg?logo=react&logoColor=white)](https://react.dev/)
 
-<img width="1724" height="994" alt="image" src="https://github.com/user-attachments/assets/709a6132-7d9c-4146-8688-3e79da2e3077" />
-
 A premium, minimal New Tab homepage extension featuring a responsive digital clock, customizable pinned connection nodes, built-in search engine routing, and live telemetry system metrics simulation—designed with a sleek, futuristic cybernetic network aesthetic.
 
 ---
 
 ## ⚡ Core Features
 
-- **Digital Clock & Binary Matrix:** Displays responsive system time in three face styles (Cyber, Minimal, Analog), with an optional binary matrix and a work-shift progress tracker.
+- **Scenes:** Four complete looks (Netgrid, Blueprint, Ember and the light Arctic) that restyle the page, glass, corners and clock numerals together. Each remembers its own accent colour, backdrop and clock face.
+- **Digital Clock & Binary Matrix:** Displays responsive system time in five face styles (Cyber, Minimal, Analog, Flip, Outline), with an optional binary matrix and a work-shift progress tracker.
 - **Custom Pinned Shortcut Nodes:** Grid launcher for your favorite destinations with customizable network ports, connection labels, and drag-and-drop sorting (or Arrow keys, for keyboard-only reordering).
 - **Quick Launch:** Start typing a pinned site's name in the search bar and it lights up in the grid while the rest fade back; press `Tab` to open the best match. Press `1`–`9` to launch the tile in that slot, and `/` to jump to the search bar from anywhere.
 - **Integrated Search Console:** Directly execute web searches. Supports command routers on the fly (e.g., `/g` for Google, `/d` for DuckDuckGo), plus an inline engine picker that expands within the search bar.
 - **Live System Telemetry:** Simulated CPU diagnostics, latency ping metrics, and packet streams — with counters that ease between values rather than snapping — to create a dynamic cybernetic vibe.
 - **Liquid Glass & Boot Sequence:** Panels are clear, rim-lit glass with a cursor-following light, and each new tab powers on with a short boot animation.
-- **Dynamic Canvas Backgrounds:** An orbiting ring-and-radar system centred on the clock, a starfield, or a living circuit-board grid — all of which ripple and connect to cursor movement.
+- **Dynamic Canvas Backgrounds:** An orbiting ring-and-radar system centred on the clock, a topographic map of drifting contour lines, a starfield, or a living circuit-board grid — all of which ripple and connect to cursor movement.
+- **Time-of-Day Glow:** A faint light along the bottom of the page shifts with your local time, from dawn through dusk to night.
+- **Undo Delete:** Removed a node by mistake? An Undo button stays up for 5 seconds and restores it to its old slot.
 - **Free Cross-Device Sync:** Settings and pinned nodes sync through `chrome.storage.sync` (built into Chrome, no account or cost), falling back to `localStorage` outside a packaged extension.
 - **Backup & Restore:** Export your configuration as JSON via copy/paste or a downloadable file, and import it back — with structural validation before anything is applied.
 
@@ -28,7 +29,7 @@ A premium, minimal New Tab homepage extension featuring a responsive digital clo
 
 The interface is built to feel physically responsive rather than static:
 
-- **Node launch bursts:** Activating a pinned node fires a shock ring, core flash, and four outbound packets from the tile, rippling into the backdrop canvas — on the circuit-grid backdrop, this surges along the grid lines.
+- **Launch warp:** Opening a pinned node or an AI portal tears open a rift at that spot: expanding rings, a spinning halo, light rays and a collapsing core, with a ripple through the backdrop (on the circuit grid, it surges along the grid lines).
 - **Cursor comet trail:** The pointer sheds fading sparks (denser the faster you move) and carries a soft glow, tracked across the whole page including over cards and tiles.
 - **Holographic tilt:** Node tiles tilt toward the cursor with spring physics and settle back flat on leave.
 - **Frosted glass panels:** The clock face and node tiles are translucent, so the animated backdrop stays visible through them.

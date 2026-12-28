@@ -16,7 +16,7 @@ import {
   Globe2,
   GripVertical,
 } from "lucide-react";
-import { PinnedSite, UserSettings } from "../types";
+import { PinnedSite } from "../types";
 import {
   BTN_HOVER,
   BTN_TAP,
@@ -123,7 +123,6 @@ function TiltCard({
 }
 
 interface PinnedSitesProps {
-  settings: UserSettings;
   pinnedSites: PinnedSite[];
   onAddSite: (site: Omit<PinnedSite, "id">) => void;
   onEditSite: (site: PinnedSite) => void;
@@ -137,7 +136,6 @@ interface PinnedSitesProps {
 }
 
 export default function PinnedSites({
-  settings,
   pinnedSites,
   onAddSite,
   onEditSite,
@@ -157,7 +155,6 @@ export default function PinnedSites({
     return () => clearTimeout(timer);
   }, []);
   const [editingSite, setEditingSite] = useState<PinnedSite | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   // Position of the most recent tile activation, used to render the launch burst overlay.
   // `seq` only has to differ between consecutive launches so WarpBurst remounts the
   // burst and replays it, even when the same tile is activated twice.
@@ -167,27 +164,6 @@ export default function PinnedSites({
     y: number;
   } | null>(null);
   const launchSeqRef = React.useRef(0);
-  const confirmDeleteTimerRef = React.useRef<ReturnType<
-    typeof setTimeout
-  > | null>(null);
-
-  const requestDelete = (site: PinnedSite) => {
-    if (confirmDeleteId === site.id) {
-      if (confirmDeleteTimerRef.current)
-        clearTimeout(confirmDeleteTimerRef.current);
-      setConfirmDeleteId(null);
-      onDeleteSite(site.id);
-      return;
-    }
-    setConfirmDeleteId(site.id);
-    if (confirmDeleteTimerRef.current)
-      clearTimeout(confirmDeleteTimerRef.current);
-    confirmDeleteTimerRef.current = setTimeout(
-      () => setConfirmDeleteId(null),
-      3000,
-    );
-  };
-
   const [isManualGrid, setIsManualGrid] = useState(() => {
     try {
       return localStorage.getItem("netgrid_manual_grid") === "true";
@@ -456,67 +432,6 @@ export default function PinnedSites({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isModalOpen]);
 
-  const getThemeColors = () => {
-    switch (settings.themeId) {
-      case "emerald":
-        return {
-          text: "text-emerald-400",
-          border: "border-emerald-500/20",
-          hoverBorder: "group-hover:border-emerald-400/30",
-          iconGlow: "group-hover:shadow-[0_0_12px_rgba(52,211,153,0.3)]",
-          glowRGB: "52, 211, 153",
-          modalBtn: "bg-emerald-500 hover:bg-emerald-600",
-        };
-      case "cyan":
-        return {
-          text: "text-cyan-400",
-          border: "border-cyan-500/20",
-          hoverBorder: "group-hover:border-cyan-400/30",
-          iconGlow: "group-hover:shadow-[0_0_12px_rgba(34,211,238,0.3)]",
-          glowRGB: "34, 211, 238",
-          modalBtn: "bg-cyan-500 hover:bg-cyan-600",
-        };
-      case "amber":
-        return {
-          text: "text-amber-400",
-          border: "border-amber-500/20",
-          hoverBorder: "group-hover:border-amber-400/30",
-          iconGlow: "group-hover:shadow-[0_0_12px_rgba(251,191,36,0.3)]",
-          glowRGB: "251, 191, 36",
-          modalBtn: "bg-amber-500 hover:bg-amber-600",
-        };
-      case "purple":
-        return {
-          text: "text-purple-400",
-          border: "border-purple-500/20",
-          hoverBorder: "group-hover:border-purple-400/30",
-          iconGlow: "group-hover:shadow-[0_0_12px_rgba(192,132,252,0.3)]",
-          glowRGB: "192, 132, 252",
-          modalBtn: "bg-purple-500 hover:bg-purple-600",
-        };
-      case "rose":
-        return {
-          text: "text-rose-400",
-          border: "border-rose-500/20",
-          hoverBorder: "group-hover:border-rose-400/30",
-          iconGlow: "group-hover:shadow-[0_0_12px_rgba(251,113,133,0.3)]",
-          glowRGB: "251, 113, 133",
-          modalBtn: "bg-rose-500 hover:bg-rose-600",
-        };
-      default:
-        return {
-          text: "text-emerald-400",
-          border: "border-emerald-500/20",
-          hoverBorder: "group-hover:border-emerald-400/30",
-          iconGlow: "group-hover:shadow-[0_0_12px_rgba(52,211,153,0.3)]",
-          glowRGB: "52, 211, 153",
-          modalBtn: "bg-emerald-500 hover:bg-emerald-600",
-        };
-    }
-  };
-
-  const colors = getThemeColors();
-
   return (
     <div
       className="w-full max-w-none px-2 mt-2 flex flex-col items-center"
@@ -527,7 +442,7 @@ export default function PinnedSites({
         <div className="flex items-center gap-4 mb-3">
           <div className="h-px flex-grow bg-neutral-800/40"></div>
           <div className="text-[11px] uppercase tracking-[0.3em] text-neutral-400 font-mono flex items-center gap-2">
-            <LayoutGrid className={`w-3.5 h-3.5 ${colors.text}`} />
+            <LayoutGrid className={`w-3.5 h-3.5 text-accent`} />
             PINNED PROTOCOLS // INDEX ({pinnedSites.length}) [KEYS 1-9 TO LAUNCH
             · DRAG TO REARRANGE]
           </div>
@@ -547,15 +462,7 @@ export default function PinnedSites({
             style={
               isManualGrid
                 ? {
-                    borderColor: colors.text.includes("emerald")
-                      ? "#34d399"
-                      : colors.text.includes("cyan")
-                        ? "#22d3ee"
-                        : colors.text.includes("amber")
-                          ? "#fbbf24"
-                          : colors.text.includes("purple")
-                            ? "#c084fc"
-                            : "#fb7185",
+                    borderColor: "rgb(var(--glow-rgb))",
                   }
                 : undefined
             }
@@ -668,8 +575,8 @@ export default function PinnedSites({
                   style={{
                     boxShadow:
                       isHoveredIdx || isMatch
-                        ? `0 0 18px rgba(${colors.glowRGB}, 0.25)`
-                        : `0 0 16px rgba(${colors.glowRGB}, var(--tw-hover-glow, 0))`,
+                        ? `0 0 18px rgba(var(--glow-rgb), 0.25)`
+                        : `0 0 16px rgba(var(--glow-rgb), var(--tw-hover-glow, 0))`,
                   }}
                 />
 
@@ -682,14 +589,14 @@ export default function PinnedSites({
                     isDraggedIdx
                       ? "border-dashed border-neutral-700/85 scale-95 opacity-50 bg-neutral-950/60"
                       : isHoveredIdx
-                        ? `border-neutral-500 scale-102 bg-neutral-900/35 shadow-lg shadow-[rgba(${colors.glowRGB},0.08)]`
-                        : `border-white/[0.07] ${colors.hoverBorder} hover:bg-neutral-900/35`
+                        ? `border-neutral-500 scale-102 bg-neutral-900/35 shadow-lg shadow-[rgba(var(--glow-rgb),0.08)]`
+                        : `border-white/[0.07] group-hover:border-accent/30 hover:bg-neutral-900/35`
                   }`}
                   data-site-id={site.id}
                   data-slot={simIndex}
                   style={
                     isMatch
-                      ? { borderColor: `rgba(${colors.glowRGB}, 0.6)` }
+                      ? { borderColor: `rgba(var(--glow-rgb), 0.6)` }
                       : undefined
                   }
                   onClick={(e) => handleCardClick(e, site.url)}
@@ -737,23 +644,10 @@ export default function PinnedSites({
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          requestDelete(site);
+                          onDeleteSite(site.id);
                         }}
-                        aria-label={
-                          confirmDeleteId === site.id
-                            ? `Confirm delete ${site.title}`
-                            : `Delete ${site.title}`
-                        }
-                        title={
-                          confirmDeleteId === site.id
-                            ? "Click again to confirm"
-                            : undefined
-                        }
-                        className={`p-1 rounded transition-colors cursor-pointer ${
-                          confirmDeleteId === site.id
-                            ? "bg-rose-950 text-rose-400 animate-pulse"
-                            : "hover:bg-rose-950 text-neutral-400 hover:text-rose-400"
-                        }`}
+                        aria-label={`Delete ${site.title}`}
+                        className="p-1 rounded transition-colors cursor-pointer hover:bg-rose-950 text-neutral-400 hover:text-rose-400"
                       >
                         <Trash2 className="w-3 h-3" />
                       </motion.button>
@@ -763,7 +657,7 @@ export default function PinnedSites({
                   {/* Micro logo representation */}
                   <div className="flex items-center space-x-3">
                     <div
-                      className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-lg border border-neutral-800/60 bg-neutral-900/50 text-sm font-semibold font-mono tracking-wider text-neutral-300 group-hover:text-white group-hover:border-neutral-700 select-none group-shadow transition-all overflow-hidden ${colors.iconGlow}`}
+                      className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-lg border border-neutral-800/60 bg-neutral-900/50 text-sm font-semibold font-mono tracking-wider text-neutral-300 group-hover:text-white group-hover:border-neutral-700 select-none group-shadow transition-all overflow-hidden group-hover:shadow-[0_0_12px_rgba(var(--glow-rgb),0.3)]`}
                     >
                       {site.iconType === "initials" && site.iconValue}
                       {site.iconType === "icon" && (
@@ -934,7 +828,7 @@ export default function PinnedSites({
                     }}
                     className={`p-2 rounded-lg border text-[10px] text-center transition-colors cursor-pointer ${
                       iconType === "initials"
-                        ? `${colors.border} bg-neutral-900 text-white`
+                        ? `border-accent/20 bg-neutral-900 text-white`
                         : "border-neutral-900 text-neutral-500 hover:text-neutral-400"
                     }`}
                   >
@@ -951,7 +845,7 @@ export default function PinnedSites({
                     }}
                     className={`p-2 rounded-lg border text-[10px] text-center transition-colors cursor-pointer ${
                       iconType === "custom"
-                        ? `${colors.border} bg-neutral-900 text-white`
+                        ? `border-accent/20 bg-neutral-900 text-white`
                         : "border-neutral-900 text-neutral-500 hover:text-neutral-400"
                     }`}
                   >
@@ -968,7 +862,7 @@ export default function PinnedSites({
                     }}
                     className={`p-2 rounded-lg border text-[10px] text-center transition-colors cursor-pointer ${
                       iconType === "icon"
-                        ? `${colors.border} bg-neutral-900 text-white`
+                        ? `border-accent/20 bg-neutral-900 text-white`
                         : "border-neutral-900 text-neutral-500 hover:text-neutral-400"
                     }`}
                   >
@@ -1028,7 +922,7 @@ export default function PinnedSites({
                     whileTap={BTN_TAP}
                     transition={BTN_SPRING}
                     type="submit"
-                    className={`p-2 text-neutral-950 font-bold ${colors.modalBtn} transition-colors text-xs rounded-lg uppercase tracking-wider cursor-pointer`}
+                    className={`p-2 text-neutral-950 font-bold bg-accent hover:bg-accent/85 transition-colors text-xs rounded-lg uppercase tracking-wider cursor-pointer`}
                   >
                     Save Config
                   </motion.button>

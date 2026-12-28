@@ -3,11 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PinnedSite, UserSettings } from "../types";
+import { PinnedSite, SceneLook, UserSettings } from "../types";
 import { DEFAULT_AI_PORTAL_IDS } from "./aiPortals";
+import { SCENES } from "./looks";
 
 export const DEFAULT_SETTINGS: UserSettings = {
   userName: "Operator",
+  sceneId: "netgrid",
+  sceneLooks: {},
   themeId: "cyan",
   timeFormat24h: true,
   showSeconds: true,
@@ -21,8 +24,20 @@ export const DEFAULT_SETTINGS: UserSettings = {
   workEnd: "17:00",
 };
 
-const BACKGROUNDS = ["orbit", "starfield", "grid"] as const;
-const CLOCK_STYLES = ["cyber", "minimal", "analog"] as const;
+const SCENE_IDS = SCENES.map((s) => s.id);
+export const BACKGROUNDS = [
+  "orbit",
+  "topography",
+  "grid",
+  "starfield",
+] as const;
+export const CLOCK_STYLES = [
+  "cyber",
+  "minimal",
+  "analog",
+  "flip",
+  "outline",
+] as const;
 
 // Normalizes an "H:MM" / "HH:MM" string to zero-padded "HH:MM", or returns the
 // fallback when it isn't a real time of day.
@@ -55,19 +70,35 @@ export function sanitizeSettings(raw: unknown): UserSettings {
     fallback: T,
   ): T => (allowed.includes(value as T) ? (value as T) : fallback);
 
+  const look = (value: Record<string, unknown>): SceneLook => ({
+    themeId: str(value.themeId, defaults.themeId),
+    activeBackground: oneOf(
+      value.activeBackground,
+      BACKGROUNDS,
+      defaults.activeBackground,
+    ),
+    clockStyle: oneOf(value.clockStyle, CLOCK_STYLES, defaults.clockStyle),
+  });
+
+  const sceneLooks: UserSettings["sceneLooks"] = {};
+  if (src.sceneLooks && typeof src.sceneLooks === "object") {
+    const saved = src.sceneLooks as Record<string, unknown>;
+    for (const id of SCENE_IDS) {
+      const value = saved[id];
+      if (value && typeof value === "object")
+        sceneLooks[id] = look(value as Record<string, unknown>);
+    }
+  }
+
   return {
+    ...look(src),
     userName: str(src.userName, defaults.userName),
-    themeId: str(src.themeId, defaults.themeId),
+    sceneId: oneOf(src.sceneId, SCENE_IDS, defaults.sceneId),
+    sceneLooks,
     timeFormat24h: bool(src.timeFormat24h, defaults.timeFormat24h),
     showSeconds: bool(src.showSeconds, defaults.showSeconds),
     searchEngineId: str(src.searchEngineId, defaults.searchEngineId),
     showHexClock: bool(src.showHexClock, defaults.showHexClock),
-    activeBackground: oneOf(
-      src.activeBackground,
-      BACKGROUNDS,
-      defaults.activeBackground,
-    ),
-    clockStyle: oneOf(src.clockStyle, CLOCK_STYLES, defaults.clockStyle),
     aiPortalIds: Array.isArray(src.aiPortalIds)
       ? [
           ...new Set(

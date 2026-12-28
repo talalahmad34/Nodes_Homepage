@@ -2,6 +2,22 @@
 
 All notable changes to the **Nodes Homepage Extension** project will be documented in this file.
 
+## [2.0.0] - 2026-12-28
+
+### Added
+
+- **Scenes**: a new Scene picker at the top of the settings panel restyles the whole page at once, changing the page colour, greys, glass, corners and clock numerals together. Alongside the original look (now called Netgrid) there are Blueprint (navy drafting paper, square corners), Ember (warm charcoal and copper) and Arctic (a pale, light page). Each scene remembers the accent, backdrop and clock face you give it.
+- **Topography backdrop**: glowing contour lines over slowly shifting terrain. The lines rise into a hill around the cursor, clicks send a ridge rippling outward, and every new tab opens on different terrain.
+- **Two clock faces**: Flip, a split-flap board whose cards fall over as digits change, and Outline, oversized outlined numerals drawn straight onto the backdrop with no panel.
+- **Two accent colours**: Forged Copper and Drafting Chalk.
+- **Time-of-day glow**: a faint light along the bottom of the page follows your local time, from rose at dawn through pale blue and a dusk orange to indigo at night. It sits behind everything, leaves your theme colour in charge, and only repaints every five minutes.
+- **Undo delete**: removing a node shows an Undo button for 5 seconds that puts it back in its old slot. Removing several in a row lets you undo them together.
+
+### Changed
+
+- **Lighter clock**: the clock now updates once per second, on the second, instead of four times per second, and stops while the tab is hidden.
+- **One-click delete**: removing a node no longer asks for a second confirming click, since Undo can bring it back.
+
 ## [1.8.0] - 2026-11-12
 
 ### Added
