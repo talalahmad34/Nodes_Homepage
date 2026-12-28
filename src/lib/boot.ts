@@ -11,12 +11,12 @@
 const BOOT_STARTED_AT = performance.now();
 
 // How long the canvas takes to assemble, in ms.
-const CANVAS_BOOT_MS = 1300;
+const CANVAS_BOOT_MS = 700;
 // When the first node tile lands, in seconds, and the gap between tiles after it.
-export const TILE_BOOT_DELAY = 0.85;
-export const TILE_BOOT_STAGGER = 0.045;
+export const TILE_BOOT_DELAY = 0.25;
+export const TILE_BOOT_STAGGER = 0.02;
 // The whole sequence is over by this point, in ms.
-const BOOT_TOTAL_MS = 2200;
+const BOOT_TOTAL_MS = 1000;
 
 // 0 → 1 over the canvas's part of the boot, given a requestAnimationFrame timestamp.
 export function canvasBootProgress(now: number): number {

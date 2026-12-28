@@ -3,10 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Thin wrapper around chrome.storage.sync (free, built into Chrome, syncs via the
-// user's existing Google sign-in) with a localStorage mirror so the page still
-// works when previewed outside a real extension (e.g. `npm run dev`) and so the
-// first paint never has to wait on an async read.
+// Saved values live in two places: localStorage, which is read synchronously so the
+// first paint is already right, and chrome.storage.sync (free, built into Chrome), which
+// carries them to the user's other devices. Outside an extension only the first is used.
+//
+// Every save is stamped with the time it was made, stored beside the value in both
+// places, and the newer stamp always wins. That keeps a sync copy that is behind (a
+// failed write, Chrome's write limit) from undoing a change, and lets a tab tell its own
+// writes from someone else's. Values are only ever written because the user changed
+// something, never because one was received, so tabs can't echo each other.
 
 // chrome.storage.sync rejects any single item over 8,192 bytes (key + JSON value).
 // Values that fit are stored as-is; larger ones (a long pinned-site list) are split
@@ -15,19 +20,23 @@ const SYNC_ITEM_BUDGET_BYTES = 7500;
 // Characters per chunk. A chunk is JSON-encoded again when stored, which can double
 // its length through escaping, and non-ASCII characters take up to 3 bytes each.
 const CHUNK_LENGTH = 2000;
+// Changes made in quick succession (typing a name) go to sync as one write, since Chrome
+// allows 120 a minute.
+const SYNC_DELAY_MS = 500;
 
 interface ChunkHeader {
   __chunks: number;
 }
 
-// JSON of the value last read from or written to sync per key — lets `writeSync`
-// skip no-op writes and `onSyncChange` ignore this tab's own writes echoing back.
-const lastSynced = new Map<string, string>();
+const chunkKey = (key: string, index: number) => `${key}__${index}`;
+const stampKey = (key: string) => `${key}__savedAt`;
+
+// Stamps known to this tab, in case localStorage is unavailable
+const stamps = new Map<string, number>();
+const syncTimers = new Map<string, ReturnType<typeof setTimeout>>();
 // How many chunks each key currently occupies in sync, so a shrinking value can
 // remove the chunks it no longer needs.
 const chunkCounts = new Map<string, number>();
-
-const chunkKey = (key: string, index: number) => `${key}__${index}`;
 
 function isChunkHeader(value: unknown): value is ChunkHeader {
   return (
@@ -38,7 +47,7 @@ function isChunkHeader(value: unknown): value is ChunkHeader {
   );
 }
 
-export function isSyncAvailable(): boolean {
+function isSyncAvailable(): boolean {
   return (
     typeof chrome !== "undefined" &&
     !!chrome.storage &&
@@ -48,93 +57,80 @@ export function isSyncAvailable(): boolean {
   );
 }
 
-// Synchronous read used only for the initial render, before any async sync lookup
-// can resolve, so the homepage paints instantly with the last-known local state.
-export function readLocal<T>(key: string, fallback: T): T {
+// The locally saved value, or null when there is none.
+export function readLocal(key: string): unknown {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    return raw ? JSON.parse(raw) : null;
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-export function writeLocal(key: string, value: unknown): void {
+function localStamp(key: string): number {
+  const stored = readLocal(stampKey(key));
+  return Math.max(
+    stamps.get(key) ?? 0,
+    typeof stored === "number" ? stored : 0,
+  );
+}
+
+function writeLocal(key: string, value: unknown, stamp: number): void {
+  stamps.set(key, stamp);
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    // Written last: other tabs watch the stamp and read the value when it changes
+    localStorage.setItem(stampKey(key), String(stamp));
   } catch {
     // Local storage full or unavailable — nothing more we can do locally.
   }
 }
 
-function syncGet(keys: string[]): Promise<Record<string, unknown>> {
+// Reads everything in one call, so a value, its chunks and its stamp always belong to
+// the same save. Resolves to null when the read fails.
+function readAllSync(): Promise<Record<string, unknown> | null> {
   return new Promise((resolve) => {
     try {
-      chrome.storage.sync.get(keys, (result) => {
-        resolve(chrome.runtime.lastError ? {} : result || {});
+      chrome.storage.sync.get(null, (items) => {
+        resolve(chrome.runtime.lastError ? null : (items ?? {}));
       });
     } catch {
-      resolve({});
+      resolve(null);
     }
   });
 }
 
-// Turns whatever is stored at `key` back into the original value, reassembling it
-// from its chunks when it was too large to store as a single item.
-async function resolveStored(key: string, stored: unknown): Promise<unknown> {
+// Picks one value out of a full read, reassembling it from chunks if it was split.
+// `value` is undefined when nothing usable is stored.
+function extract(
+  items: Record<string, unknown>,
+  key: string,
+): { value: unknown; stamp: number } {
+  const rawStamp = items[stampKey(key)];
+  const stamp = typeof rawStamp === "number" ? rawStamp : 0;
+  const stored = items[key];
   if (!isChunkHeader(stored)) {
     chunkCounts.set(key, 0);
-    return stored;
+    return { value: stored, stamp };
   }
 
   const count = stored.__chunks;
   chunkCounts.set(key, count);
-  const parts = await syncGet(
-    Array.from({ length: count }, (_, i) => chunkKey(key, i)),
-  );
-
   let json = "";
-  for (let i = 0; i < count; i++) {
-    const part = parts[chunkKey(key, i)];
-    if (typeof part !== "string") return undefined;
-    json += part;
-  }
+  for (let i = 0; i < count; i++) json += items[chunkKey(key, i)] ?? "";
   try {
-    return JSON.parse(json);
+    return { value: JSON.parse(json), stamp };
   } catch {
-    return undefined;
+    return { value: undefined, stamp };
   }
 }
 
-// Fetches the latest synced values (if any) from chrome.storage.sync so data set
-// on another device can override the locally cached copy shortly after load.
-// Keys with nothing stored are absent from the result.
-export async function readSync(
-  keys: string[],
-): Promise<Record<string, unknown>> {
-  if (!isSyncAvailable()) return {};
-
-  const stored = await syncGet(keys);
-  const result: Record<string, unknown> = {};
-  for (const key of keys) {
-    const value = await resolveStored(key, stored[key]);
-    if (value === undefined) continue;
-    lastSynced.set(key, JSON.stringify(value));
-    result[key] = value;
-  }
-  return result;
-}
-
-// Persists a value to chrome.storage.sync when available. Failures (quota, offline)
-// are only logged — callers keep their own local copy via `writeLocal`.
-export function writeSync(key: string, value: unknown): void {
-  if (!isSyncAvailable()) return;
+function pushToSync(key: string, value: unknown, stamp: number): void {
+  // Another tab has saved something newer since, and will push it itself
+  if (localStamp(key) > stamp) return;
 
   const json = JSON.stringify(value);
-  if (lastSynced.get(key) === json) return;
-  lastSynced.set(key, json);
-
-  const items: Record<string, unknown> = {};
+  const items: Record<string, unknown> = { [stampKey(key)]: stamp };
   let count = 0;
   if (
     new TextEncoder().encode(json).length + key.length <=
@@ -156,53 +152,95 @@ export function writeSync(key: string, value: unknown): void {
   for (let i = count; i < (chunkCounts.get(key) ?? 0); i++) {
     staleChunks.push(chunkKey(key, i));
   }
-  chunkCounts.set(key, count);
 
   try {
     chrome.storage.sync.set(items, () => {
       if (chrome.runtime.lastError) {
-        // Forget the value so the next change retries instead of being deduplicated.
-        lastSynced.delete(key);
+        // The local copy is newer than sync's, so the next tab to open sends it again
         console.warn(
-          `Sync write skipped for "${key}":`,
+          `Sync write failed for "${key}":`,
           chrome.runtime.lastError.message,
         );
         return;
       }
+      chunkCounts.set(key, count);
       if (staleChunks.length > 0) chrome.storage.sync.remove(staleChunks);
     });
   } catch {
-    lastSynced.delete(key);
+    // Same as above: retried by the next tab
   }
 }
 
-// Calls `handler` whenever one of `keys` is changed in chrome.storage.sync by another
-// tab or another signed-in device. Returns an unsubscribe function.
-export function onSyncChange(
-  keys: string[],
-  handler: (key: string, value: unknown) => void,
+// Saves a value the user has just changed: locally right away, to sync shortly after.
+export function saveValue(key: string, value: unknown): void {
+  // Always later than the save it replaces, even if a clock is off
+  const stamp = Math.max(Date.now(), localStamp(key) + 1);
+  writeLocal(key, value, stamp);
+  if (!isSyncAvailable()) return;
+
+  clearTimeout(syncTimers.get(key));
+  syncTimers.set(
+    key,
+    setTimeout(() => pushToSync(key, value, stamp), SYNC_DELAY_MS),
+  );
+}
+
+// Keeps a value current: calls `onNewer` with any newer copy found in sync now, or saved
+// later by another tab or device. Returns an unsubscribe function.
+export function followValue(
+  key: string,
+  onNewer: (value: unknown) => void,
 ): () => void {
-  if (!isSyncAvailable()) return () => {};
+  let active = true;
 
-  const listener = (changes: Record<string, unknown>, area: string) => {
-    if (area !== "sync") return;
-    const changedKeys = Object.keys(changes);
+  // Other tabs in this browser
+  const handleStorage = (e: StorageEvent) => {
+    if (e.key !== stampKey(key) || !e.newValue) return;
+    const value = readLocal(key);
+    if (value !== null) onNewer(value);
+  };
+  window.addEventListener("storage", handleStorage);
 
-    for (const key of keys) {
-      const touched = changedKeys.some(
-        (changed) => changed === key || changed.startsWith(`${key}__`),
-      );
-      if (!touched) continue;
+  if (!isSyncAvailable()) {
+    return () => window.removeEventListener("storage", handleStorage);
+  }
 
-      const before = lastSynced.get(key);
-      readSync([key]).then((result) => {
-        // Unchanged since our last read/write means this was our own write echoing.
-        if (!(key in result) || lastSynced.get(key) === before) return;
-        handler(key, result[key]);
-      });
-    }
+  const receive = (value: unknown, stamp: number) => {
+    writeLocal(key, value, stamp);
+    onNewer(value);
   };
 
-  chrome.storage.onChanged.addListener(listener);
-  return () => chrome.storage.onChanged.removeListener(listener);
+  readAllSync().then((items) => {
+    if (!active || !items) return;
+    const remote = extract(items, key);
+    const local = localStamp(key);
+    if (remote.value !== undefined && (remote.stamp > local || local === 0)) {
+      // An unstamped local copy was saved before stamps existed (2.1.0 or older)
+      receive(remote.value, Math.max(remote.stamp, 1));
+      return;
+    }
+    // Local is ahead, because an earlier write failed or its tab closed first. With
+    // nothing saved locally either, this is a fresh install and there's nothing to send.
+    if (remote.value === undefined || remote.stamp < local) {
+      const value = readLocal(key);
+      if (value !== null) pushToSync(key, value, Math.max(local, 1));
+    }
+  });
+
+  const handleSyncChange = (changes: Record<string, unknown>, area: string) => {
+    if (area !== "sync" || !(stampKey(key) in changes)) return;
+    readAllSync().then((items) => {
+      if (!active || !items) return;
+      const remote = extract(items, key);
+      if (remote.value !== undefined && remote.stamp > localStamp(key))
+        receive(remote.value, remote.stamp);
+    });
+  };
+  chrome.storage.onChanged.addListener(handleSyncChange);
+
+  return () => {
+    active = false;
+    window.removeEventListener("storage", handleStorage);
+    chrome.storage.onChanged.removeListener(handleSyncChange);
+  };
 }

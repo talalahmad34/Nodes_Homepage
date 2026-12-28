@@ -140,11 +140,24 @@ export function isValidPinnedSite(value: unknown): value is PinnedSite {
   );
 }
 
+// Gives every site without a grid slot the first free one.
+export function assignPositions(sites: PinnedSite[]): PinnedSite[] {
+  if (sites.every((s) => s.position !== undefined)) return sites;
+  const taken = new Set(sites.map((s) => s.position));
+  let next = 0;
+  return sites.map((site) => {
+    if (site.position !== undefined) return site;
+    while (taken.has(next)) next++;
+    taken.add(next);
+    return { ...site, position: next };
+  });
+}
+
 // Keeps only the well-formed entries of a stored/synced site list, rebuilt from the
 // known fields so ones retired in older versions (visit counts, category tags) are
 // dropped instead of being carried around and synced forever.
 export function sanitizePinnedSites(raw: unknown[]): PinnedSite[] {
-  return raw.filter(isValidPinnedSite).map((site) => {
+  const sites = raw.filter(isValidPinnedSite).map((site) => {
     const clean: PinnedSite = {
       id: site.id,
       title: site.title,
@@ -155,4 +168,5 @@ export function sanitizePinnedSites(raw: unknown[]): PinnedSite[] {
     if (site.position !== undefined) clean.position = site.position;
     return clean;
   });
+  return assignPositions(sites);
 }

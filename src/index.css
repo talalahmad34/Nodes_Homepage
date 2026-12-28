@@ -319,19 +319,19 @@
 }
 
 .boot-fade {
-  animation: boot-fade 0.7s ease-out backwards;
+  animation: boot-fade 0.35s ease-out backwards;
 }
 .boot-panel {
-  animation: boot-panel 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s backwards;
+  animation: boot-panel 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 .boot-flicker {
-  animation: boot-flicker 0.75s linear 0.35s backwards;
+  animation: boot-flicker 0.4s linear 0.1s backwards;
 }
 .boot-draw {
-  animation: boot-draw 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.5s backwards;
+  animation: boot-draw 0.35s cubic-bezier(0.65, 0, 0.35, 1) 0.1s backwards;
 }
 .boot-rise {
-  animation: boot-rise 0.45s ease-out backwards;
+  animation: boot-rise 0.3s ease-out backwards;
 }
 
 /* Portal warp — the burst played when an AI portal is activated (SearchConsole).

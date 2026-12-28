@@ -2,6 +2,18 @@
 
 All notable changes to the **Nodes Homepage Extension** project will be documented in this file.
 
+## [2.1.1] - 2026-12-28
+
+### Fixed
+
+- **Settings resetting in new tabs**: with more than one tab open, tabs kept overwriting each other's settings until Chrome's sync write limit was reached, after which every new tab loaded old settings. Each change is now timestamped and the newest always wins, tabs only write when you change something, and a failed sync write is retried by the next tab instead of undoing your change.
+- **White flash on opening**: a new tab now opens in your page color.
+
+### Changed
+
+- **Faster opening**: the opening animation takes about half as long, so the clock, search bar and nodes are ready sooner.
+- **Fewer sync writes**: quick changes, such as typing your name, are sent to sync once instead of once per keystroke.
+
 ## [2.1.0] - 2026-12-28
 
 ### Added

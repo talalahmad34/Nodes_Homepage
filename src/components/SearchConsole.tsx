@@ -476,7 +476,7 @@ export default function SearchConsole({
                     borderColor:
                       warp?.id === portal.id ? accentColor : undefined,
                     "--hover-glow": accentColor,
-                    animationDelay: `${0.7 + portalIndex * 0.06}s`,
+                    animationDelay: `${0.18 + portalIndex * 0.03}s`,
                     "--mouse-x": "50%",
                     "--mouse-y": "50%",
                   } as React.CSSProperties

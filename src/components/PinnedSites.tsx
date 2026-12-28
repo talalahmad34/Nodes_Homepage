@@ -176,28 +176,11 @@ export default function PinnedSites({
     localStorage.setItem("netgrid_manual_grid", String(isManualGrid));
   }, [isManualGrid]);
 
-  // Ensure every site has a unique position
-  const sitesWithPositions = React.useMemo(() => {
-    let updated = false;
-    const resolved = pinnedSites.map((s) => ({ ...s }));
-
-    resolved.forEach((site) => {
-      if (site.position === undefined) {
-        let emptyPos = 0;
-        while (resolved.some((s) => s.position === emptyPos)) {
-          emptyPos++;
-        }
-        site.position = emptyPos;
-        updated = true;
-      }
-    });
-
-    if (updated) {
-      setTimeout(() => onReorderSites(resolved), 0);
-    }
-
-    return resolved.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-  }, [pinnedSites, onReorderSites]);
+  const sitesWithPositions = React.useMemo(
+    () =>
+      [...pinnedSites].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
+    [pinnedSites],
+  );
 
   // Calculate grid dimensions (full rows of 8, minimum 16)
   const totalSlotsCount = React.useMemo(() => {

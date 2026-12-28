@@ -32,14 +32,9 @@ import {
 } from "lucide-react";
 import { PinnedSite, UserSettings } from "./types";
 import { THEMES, TONES, getTheme, getTone, resolveAccent } from "./lib/looks";
+import { useSavedState } from "./lib/useSavedState";
 import {
-  onSyncChange,
-  readLocal,
-  readSync,
-  writeLocal,
-  writeSync,
-} from "./lib/storage";
-import {
+  assignPositions,
   isValidPinnedSite,
   sanitizePinnedSites,
   sanitizeSettings,
@@ -207,23 +202,27 @@ function parseBackupPayload(raw: string): BackupPayload | null {
   return result.settings || result.pinnedSites ? result : null;
 }
 
+// Stored settings can come from an older version or another device and miss newer
+// fields, so they're laid over the current ones and rebuilt from known fields.
+const parseSettings = (raw: unknown, current: UserSettings | null) =>
+  sanitizeSettings({
+    ...current,
+    ...(raw && typeof raw === "object" ? raw : {}),
+  });
+
+const parseSites = (raw: unknown, current: PinnedSite[] | null) => {
+  if (!Array.isArray(raw)) return current ?? assignPositions(DEFAULT_SITES);
+  // ChatGPT and Gemini were default bookmarks before they became AI portals
+  return sanitizePinnedSites(raw).filter(
+    (s) => s.id !== "chatgpt" && s.id !== "gemini",
+  );
+};
+
 export default function App() {
   const telemetryRef = useRef<HTMLTextAreaElement>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
-  // Settings saved by an older version can be missing newer fields (readLocal
-  // returns the raw parsed JSON), so they're always rebuilt over the defaults.
-  const [settings, setSettings] = useState<UserSettings>(() =>
-    sanitizeSettings(readLocal<unknown>(SETTINGS_KEY, null)),
-  );
-
-  const [pinnedSites, setPinnedSites] = useState<PinnedSite[]>(() => {
-    const parsed = readLocal<unknown>(SITES_KEY, null);
-    if (!Array.isArray(parsed)) return DEFAULT_SITES;
-    // Filter out ChatGPT / Gemini standard bookmarks to avoid duplication
-    return sanitizePinnedSites(parsed).filter(
-      (s) => s.id !== "chatgpt" && s.id !== "gemini",
-    );
-  });
+  const [settings, setSettings] = useSavedState(SETTINGS_KEY, parseSettings);
+  const [pinnedSites, setPinnedSites] = useSavedState(SITES_KEY, parseSites);
 
   const [telemetryStatus, setTelemetryStatus] = useState<{
     ok: boolean;
@@ -232,62 +231,17 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [localIp, setLocalIp] = useState<string | null>(null);
 
-  // Sync writes are held back until the initial sync read below has finished —
-  // otherwise this tab's stale local cache could overwrite newer synced data.
-  const syncReadyRef = useRef(false);
-  const settingsRef = useRef(settings);
-  const pinnedSitesRef = useRef(pinnedSites);
-
-  // Auto-save settings when updated (mirrors to localStorage + chrome.storage.sync)
+  // Colours the page itself, and remembers the colour for preload.js so the next tab
+  // opens in it instead of flashing white before the app has loaded
+  const pageColor = getTone(settings.pageTone).page;
   useEffect(() => {
-    settingsRef.current = settings;
-    writeLocal(SETTINGS_KEY, settings);
-    if (syncReadyRef.current) writeSync(SETTINGS_KEY, settings);
-  }, [settings]);
-
-  // Auto-save pinned sites when updated (mirrors to localStorage + chrome.storage.sync)
-  useEffect(() => {
-    pinnedSitesRef.current = pinnedSites;
-    writeLocal(SITES_KEY, pinnedSites);
-    if (syncReadyRef.current) writeSync(SITES_KEY, pinnedSites);
-  }, [pinnedSites]);
-
-  // Pull the latest chrome.storage.sync copy (if any) shortly after the instant
-  // local-cache paint, then keep following it, so edits made in another tab or on
-  // another signed-in device show up here too.
-  useEffect(() => {
-    let cancelled = false;
-
-    const applySynced = (key: string, value: unknown) => {
-      if (key === SETTINGS_KEY && value && typeof value === "object") {
-        setSettings((prev) => sanitizeSettings({ ...prev, ...value }));
-      } else if (key === SITES_KEY && Array.isArray(value)) {
-        setPinnedSites(sanitizePinnedSites(value));
-      }
-    };
-
-    readSync([SETTINGS_KEY, SITES_KEY]).then((synced) => {
-      if (cancelled) return;
-      syncReadyRef.current = true;
-      // Nothing synced yet for a key (first run on this account): seed it from here.
-      if (SETTINGS_KEY in synced) {
-        applySynced(SETTINGS_KEY, synced[SETTINGS_KEY]);
-      } else {
-        writeSync(SETTINGS_KEY, settingsRef.current);
-      }
-      if (SITES_KEY in synced) {
-        applySynced(SITES_KEY, synced[SITES_KEY]);
-      } else {
-        writeSync(SITES_KEY, pinnedSitesRef.current);
-      }
-    });
-
-    const unsubscribe = onSyncChange([SETTINGS_KEY, SITES_KEY], applySynced);
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, []);
+    document.documentElement.style.backgroundColor = pageColor;
+    try {
+      localStorage.setItem("netgrid_page_color", pageColor);
+    } catch {
+      // Only the opening colour depends on it
+    }
+  }, [pageColor]);
 
   // Escape closes the settings drawer
   useEffect(() => {
@@ -402,7 +356,7 @@ export default function App() {
       ...site,
       id: Math.random().toString(36).substring(2, 9),
     };
-    setPinnedSites((prev) => [...prev, newSite]);
+    setPinnedSites((prev) => assignPositions([...prev, newSite]));
   };
 
   const handleEditSite = (updated: PinnedSite) => {
@@ -437,7 +391,7 @@ export default function App() {
         const slotTaken = next.some((s) => s.position === site.position);
         next.push(slotTaken ? { ...site, position: undefined } : site);
       }
-      return next;
+      return assignPositions(next);
     });
     setRemovedSites([]);
   };
@@ -627,7 +581,7 @@ export default function App() {
           onAddSite={handleAddSite}
           onEditSite={handleEditSite}
           onDeleteSite={handleDeleteSite}
-          onReorderSites={(reorderedSites) => setPinnedSites(reorderedSites)}
+          onReorderSites={setPinnedSites}
           highlightIds={quickMatchIds}
           shortcutsEnabled={!isSettingsOpen}
         />
