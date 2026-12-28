@@ -104,7 +104,7 @@ const TOPO_SETTLE_MS = 1200; // stay at the faster rate this long after the last
 interface NetworkBackgroundProps {
   type: BackgroundType;
   accent: string; // hex
-  light: boolean; // the scene has a pale page, so neutral marks are drawn dark
+  light: boolean; // the page is pale, so neutral marks are drawn dark
 }
 
 export default function NetworkBackground({

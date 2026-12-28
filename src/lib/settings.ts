@@ -3,14 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PinnedSite, SceneLook, UserSettings } from "../types";
+import { PageTone, PinnedSite, UserSettings } from "../types";
 import { DEFAULT_AI_PORTAL_IDS } from "./aiPortals";
-import { SCENES } from "./looks";
+import { TONES } from "./looks";
 
 export const DEFAULT_SETTINGS: UserSettings = {
   userName: "Operator",
-  sceneId: "netgrid",
-  sceneLooks: {},
+  pageTone: "black",
+  roundedCorners: true,
   themeId: "cyan",
   timeFormat24h: true,
   showSeconds: true,
@@ -24,7 +24,15 @@ export const DEFAULT_SETTINGS: UserSettings = {
   workEnd: "17:00",
 };
 
-const SCENE_IDS = SCENES.map((s) => s.id);
+const TONE_IDS = TONES.map((t) => t.id);
+// 2.0.0 stored a "scene" instead; its page colour carries over, and Blueprint was the
+// one with square corners.
+const SCENE_TONES: Record<string, PageTone> = {
+  netgrid: "black",
+  blueprint: "navy",
+  ember: "charcoal",
+  arctic: "light",
+};
 export const BACKGROUNDS = [
   "orbit",
   "topography",
@@ -70,31 +78,21 @@ export function sanitizeSettings(raw: unknown): UserSettings {
     fallback: T,
   ): T => (allowed.includes(value as T) ? (value as T) : fallback);
 
-  const look = (value: Record<string, unknown>): SceneLook => ({
-    themeId: str(value.themeId, defaults.themeId),
+  return {
+    userName: str(src.userName, defaults.userName),
+    pageTone: oneOf(
+      src.pageTone,
+      TONE_IDS,
+      SCENE_TONES[str(src.sceneId, "")] ?? defaults.pageTone,
+    ),
+    themeId: str(src.themeId, defaults.themeId),
     activeBackground: oneOf(
-      value.activeBackground,
+      src.activeBackground,
       BACKGROUNDS,
       defaults.activeBackground,
     ),
-    clockStyle: oneOf(value.clockStyle, CLOCK_STYLES, defaults.clockStyle),
-  });
-
-  const sceneLooks: UserSettings["sceneLooks"] = {};
-  if (src.sceneLooks && typeof src.sceneLooks === "object") {
-    const saved = src.sceneLooks as Record<string, unknown>;
-    for (const id of SCENE_IDS) {
-      const value = saved[id];
-      if (value && typeof value === "object")
-        sceneLooks[id] = look(value as Record<string, unknown>);
-    }
-  }
-
-  return {
-    ...look(src),
-    userName: str(src.userName, defaults.userName),
-    sceneId: oneOf(src.sceneId, SCENE_IDS, defaults.sceneId),
-    sceneLooks,
+    clockStyle: oneOf(src.clockStyle, CLOCK_STYLES, defaults.clockStyle),
+    roundedCorners: bool(src.roundedCorners, src.sceneId !== "blueprint"),
     timeFormat24h: bool(src.timeFormat24h, defaults.timeFormat24h),
     showSeconds: bool(src.showSeconds, defaults.showSeconds),
     searchEngineId: str(src.searchEngineId, defaults.searchEngineId),

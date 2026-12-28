@@ -10,7 +10,7 @@ A premium, minimal New Tab homepage extension featuring a responsive digital clo
 
 ## ⚡ Core Features
 
-- **Scenes:** Four complete looks (Netgrid, Blueprint, Ember and the light Arctic) that restyle the page, glass, corners and clock numerals together. Each remembers its own accent colour, backdrop and clock face.
+- **Mix-and-Match Appearance:** Page background (Black, Navy, Charcoal or Light), accent color, backdrop, clock face, and rounded or square corners are all set independently.
 - **Digital Clock & Binary Matrix:** Displays responsive system time in five face styles (Cyber, Minimal, Analog, Flip, Outline), with an optional binary matrix and a work-shift progress tracker.
 - **Custom Pinned Shortcut Nodes:** Grid launcher for your favorite destinations with customizable network ports, connection labels, and drag-and-drop sorting (or Arrow keys, for keyboard-only reordering).
 - **Quick Launch:** Start typing a pinned site's name in the search bar and it lights up in the grid while the rest fade back; press `Tab` to open the best match. Press `1`–`9` to launch the tile in that slot, and `/` to jump to the search bar from anywhere.

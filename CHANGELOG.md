@@ -2,6 +2,18 @@
 
 All notable changes to the **Nodes Homepage Extension** project will be documented in this file.
 
+## [2.1.0] - 2026-12-28
+
+### Added
+
+- **Rounded corners toggle**: switch every panel, tile and button between rounded and square corners, with any combination of the other settings.
+
+### Changed
+
+- **Scenes are now separate settings**: page background (Black, Navy, Charcoal or Light), accent color, backdrop, clock face and corners are each set on their own, and changing one never touches another. Your current page color carries over.
+- **Buttons follow your accent**: on the Navy and Charcoal pages, buttons, borders and tiles take their tint from the accent you chose instead of a fixed amber or blue.
+- **Compact appearance settings**: accent colors are a single row of swatches, and backdrops and clock faces fit on one line each.
+
 ## [2.0.0] - 2026-12-28
 
 ### Added

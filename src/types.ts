@@ -21,20 +21,16 @@ export interface SearchEngine {
   icon: string; // Lucide icon name
 }
 
-export type SceneId = "netgrid" | "blueprint" | "ember" | "arctic";
+export type PageTone = "black" | "navy" | "charcoal" | "light";
 
-// The parts of a look that can be changed on their own within a scene
-export interface SceneLook {
-  themeId: string;
+export interface UserSettings {
+  userName: string;
+  // Appearance: each of these is set on its own and never changes another
+  pageTone: PageTone;
+  themeId: string; // accent colour
   activeBackground: "orbit" | "topography" | "starfield" | "grid";
   clockStyle: "cyber" | "minimal" | "analog" | "flip" | "outline";
-}
-
-export interface UserSettings extends SceneLook {
-  userName: string;
-  sceneId: SceneId;
-  // What each scene was last set to, restored when switching back to it
-  sceneLooks: Partial<Record<SceneId, SceneLook>>;
+  roundedCorners: boolean;
   timeFormat24h: boolean;
   showSeconds: boolean;
   searchEngineId: string;

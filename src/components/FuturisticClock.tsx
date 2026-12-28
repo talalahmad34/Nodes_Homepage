@@ -132,7 +132,7 @@ function CyberFace({
 
       {/* The Digital Clock Face */}
       <div
-        className="flex items-baseline font-mono z-10 select-none pb-1 relative boot-flicker clock-digits"
+        className="flex items-baseline font-mono z-10 select-none pb-1 relative boot-flicker"
         id="clock-timestamp-readout"
       >
         <span
@@ -281,7 +281,7 @@ function MinimalFace({
       style={CLOCK_GLASS_STYLE}
     >
       <div
-        className="flex items-baseline font-mono z-10 select-none boot-flicker clock-digits"
+        className="flex items-baseline font-mono z-10 select-none boot-flicker"
         id="clock-timestamp-readout"
       >
         <span className="text-6xl sm:text-7xl md:text-8xl font-light tracking-tight text-white">
@@ -447,7 +447,7 @@ function FlipFace({
       style={CLOCK_GLASS_STYLE}
     >
       <div
-        className="flex items-end gap-3 sm:gap-5 font-mono font-semibold text-white text-6xl sm:text-7xl md:text-8xl z-10 select-none boot-flicker clock-digits"
+        className="flex items-end gap-3 sm:gap-5 font-mono flip-digits font-semibold text-white text-6xl sm:text-7xl md:text-8xl z-10 select-none boot-flicker"
         id="clock-timestamp-readout"
       >
         <FlipDigits value={formattedHours} />
@@ -489,7 +489,7 @@ function OutlineFace({
       id="clock-shield"
     >
       <div
-        className="flex items-baseline font-mono font-bold leading-none text-[5.5rem] sm:text-[8.5rem] md:text-[11rem] tracking-tight select-none boot-flicker clock-digits"
+        className="flex items-baseline font-mono font-light leading-none text-[5.5rem] sm:text-[8.5rem] md:text-[11rem] tracking-tight select-none boot-flicker"
         id="clock-timestamp-readout"
       >
         <span className="outline-digits">

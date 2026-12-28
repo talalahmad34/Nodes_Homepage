@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { SceneId, SceneLook, UserSettings } from "../types";
+import { PageTone, UserSettings } from "../types";
 
-// An accent colour. `accentOnLight` is a deeper shade of the same hue for scenes with a
-// pale page, where the normal one would be too faint to read.
+// An accent colour. `accentOnLight` is a deeper shade of the same hue for the light
+// page, where the normal one would be too faint to read.
 export interface AccentTheme {
   id: string;
   name: string;
@@ -67,88 +67,39 @@ export const THEMES: AccentTheme[] = [
   },
 ];
 
-// A scene restyles the whole page: page colour, greys, glass, corners and clock font.
-// All of that is CSS, keyed on `data-scene` in index.css; this holds what the canvas
-// and the settings panel need to know.
-export interface Scene {
-  id: SceneId;
+// The page background. Its CSS (page, greys and glass) is keyed on `data-tone` in
+// index.css; this holds what the canvas and the settings panel need to know.
+export interface Tone {
+  id: PageTone;
   name: string;
   light: boolean;
   page: string; // same value as --page-bg in index.css
-  // Accent, backdrop and clock used the first time the scene is picked
-  look: SceneLook;
 }
 
-export const SCENES: Scene[] = [
-  {
-    id: "netgrid",
-    name: "Netgrid",
-    light: false,
-    page: "#050506",
-    look: { themeId: "cyan", activeBackground: "orbit", clockStyle: "cyber" },
-  },
-  {
-    id: "blueprint",
-    name: "Blueprint",
-    light: false,
-    page: "#0a2342",
-    look: { themeId: "chalk", activeBackground: "grid", clockStyle: "outline" },
-  },
-  {
-    id: "ember",
-    name: "Ember",
-    light: false,
-    page: "#15100d",
-    look: {
-      themeId: "copper",
-      activeBackground: "topography",
-      clockStyle: "flip",
-    },
-  },
-  {
-    id: "arctic",
-    name: "Arctic",
-    light: true,
-    page: "#e6edf3",
-    look: {
-      themeId: "cyan",
-      activeBackground: "topography",
-      clockStyle: "minimal",
-    },
-  },
+export const TONES: Tone[] = [
+  { id: "black", name: "Black", light: false, page: "#050506" },
+  { id: "navy", name: "Navy", light: false, page: "#0a2342" },
+  { id: "charcoal", name: "Charcoal", light: false, page: "#151312" },
+  { id: "light", name: "Light", light: true, page: "#e6edf3" },
 ];
 
-export const getScene = (id: SceneId): Scene =>
-  SCENES.find((s) => s.id === id) ?? SCENES[0];
+export const getTone = (id: PageTone): Tone =>
+  TONES.find((t) => t.id === id) ?? TONES[0];
+
+export const getTheme = (id: string): AccentTheme =>
+  THEMES.find((t) => t.id === id) ?? THEMES[0];
 
 // "#22d3ee" -> "34, 211, 238", for use inside rgba()
 export const hexToRgb = (hex: string): string =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ");
 
-// The accent to draw with: the chosen colour, in the shade that suits the scene.
+// The accent to draw with: the chosen colour, in the shade that suits the page.
 export function resolveAccent(
-  settings: Pick<UserSettings, "themeId" | "sceneId">,
+  settings: Pick<UserSettings, "themeId" | "pageTone">,
 ): { hex: string; rgb: string } {
-  const theme = THEMES.find((t) => t.id === settings.themeId) ?? THEMES[0];
-  const hex = getScene(settings.sceneId).light
+  const theme = getTheme(settings.themeId);
+  const hex = getTone(settings.pageTone).light
     ? theme.accentOnLight
     : theme.accent;
   return { hex, rgb: hexToRgb(hex) };
-}
-
-// Switches scene. The accent, backdrop and clock in use are remembered for the scene
-// being left, so coming back to it finds everything as it was.
-export function switchScene(prev: UserSettings, id: SceneId): UserSettings {
-  if (id === prev.sceneId) return prev;
-  const { themeId, activeBackground, clockStyle } = prev;
-  const sceneLooks = {
-    ...prev.sceneLooks,
-    [prev.sceneId]: { themeId, activeBackground, clockStyle },
-  };
-  return {
-    ...prev,
-    ...(sceneLooks[id] ?? getScene(id).look),
-    sceneId: id,
-    sceneLooks,
-  };
 }

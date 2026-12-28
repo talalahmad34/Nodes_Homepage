@@ -16,9 +16,9 @@
   --color-accent: rgb(var(--glow-rgb));
 }
 
-/* Scenes. Each one redefines the page colour, the glass, and Tailwind's own neutral,
-   radius and font variables, so every component picks it up without knowing about it. */
-[data-scene] {
+/* Page backgrounds. Each redefines the page colour, the glass, and Tailwind's own neutral
+   variables, so every component picks it up without knowing about it. */
+[data-tone] {
   --page-bg: #050506;
   --page-text: #a0a0a5;
   --glass-rgb: 13, 15, 19;
@@ -27,61 +27,40 @@
   --grid-opacity: 0.035;
   --scheme: dark;
 }
-
-/* Deep navy drafting paper: square corners, thin numerals, a visible grid */
-[data-scene="blueprint"] {
+[data-tone="navy"] {
   --page-bg: #0a2342;
-  --page-text: #9dbbe0;
   --glass-rgb: 11, 40, 76;
   --shadow-rgb: 2, 12, 28;
   --grid-opacity: 0.075;
-  --color-neutral-50: #f3f8ff;
-  --color-neutral-100: #e6f0fd;
-  --color-neutral-200: #d2e3f8;
-  --color-neutral-300: #b9d1ee;
-  --color-neutral-400: #98b8de;
-  --color-neutral-500: #7b9fcb;
-  --color-neutral-600: #5f86b5;
-  --color-neutral-700: #3f6796;
-  --color-neutral-800: #2a4d78;
-  --color-neutral-900: #17375f;
-  --color-neutral-950: #0d2a4e;
-  --radius-xs: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-2xl: 0;
+}
+[data-tone="charcoal"] {
+  --page-bg: #151312;
+  --glass-rgb: 27, 25, 24;
 }
 
-/* Warm charcoal and copper: rounder corners, soft geometric numerals */
-[data-scene="ember"] {
-  --page-bg: #15100d;
-  --page-text: #b3a398;
-  --glass-rgb: 30, 22, 17;
-  --rim-rgb: 255, 226, 204;
-  --grid-opacity: 0;
-  --clock-font: "Space Grotesk Variable", sans-serif;
-  --color-white: #fff6ee;
-  --color-neutral-50: #faf6f2;
-  --color-neutral-100: #f2ebe4;
-  --color-neutral-200: #e6dbd1;
-  --color-neutral-300: #cfc0b3;
-  --color-neutral-400: #ab9a8c;
-  --color-neutral-500: #857365;
-  --color-neutral-600: #64564b;
-  --color-neutral-700: #493d34;
-  --color-neutral-800: #312822;
-  --color-neutral-900: #201915;
-  --color-neutral-950: #140f0c;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1.1rem;
-  --radius-2xl: 1.75rem;
+/* On the tinted dark pages the greys are steps from the page colour toward white with a
+   little of the accent in it, so buttons and borders follow whichever accent is chosen
+   instead of having a colour of their own. */
+[data-tone="navy"],
+[data-tone="charcoal"] {
+  --step: color-mix(in oklab, white, rgb(var(--glow-rgb)) 18%);
+  --page-text: var(--color-neutral-400);
+  --color-neutral-50: color-mix(in oklab, var(--page-bg), var(--step) 97%);
+  --color-neutral-100: color-mix(in oklab, var(--page-bg), var(--step) 94%);
+  --color-neutral-200: color-mix(in oklab, var(--page-bg), var(--step) 88%);
+  --color-neutral-300: color-mix(in oklab, var(--page-bg), var(--step) 78%);
+  --color-neutral-400: color-mix(in oklab, var(--page-bg), var(--step) 66%);
+  --color-neutral-500: color-mix(in oklab, var(--page-bg), var(--step) 52%);
+  --color-neutral-600: color-mix(in oklab, var(--page-bg), var(--step) 40%);
+  --color-neutral-700: color-mix(in oklab, var(--page-bg), var(--step) 26%);
+  --color-neutral-800: color-mix(in oklab, var(--page-bg), var(--step) 15%);
+  --color-neutral-900: color-mix(in oklab, var(--page-bg), var(--step) 7%);
+  --color-neutral-950: color-mix(in oklab, var(--page-bg), var(--step) 2%);
 }
 
 /* Pale and airy. The neutral scale runs backwards, and "white" is dark ink, so text and
    hairlines written for a dark page stay legible. */
-[data-scene="arctic"] {
+[data-tone="light"] {
   --page-bg: #e6edf3;
   --page-text: #4a5d6e;
   --glass-rgb: 255, 255, 255;
@@ -90,7 +69,6 @@
   --shadow-alpha: 0.45;
   --grid-opacity: 0.03;
   --scheme: light;
-  --clock-font: "Inter Variable", sans-serif;
   --color-white: #0b1722;
   --color-neutral-50: #0b1722;
   --color-neutral-100: #14212d;
@@ -108,13 +86,23 @@
   --color-rose-950: #f9dbe1;
 }
 
-/* Clock numerals follow the scene's font; equal-width digits stop them shifting */
-.clock-digits {
-  font-family: var(--clock-font, var(--font-mono));
-  font-variant-numeric: tabular-nums;
+/* Square corners. Circles (rounded-full) stay round. */
+[data-corners="square"] {
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --flap-radius: 0;
 }
-[data-scene="blueprint"] .clock-digits span {
-  font-weight: 300;
+[data-corners="square"] .rounded {
+  border-radius: 0;
+}
+
+.flip-digits {
+  font-family: "Space Grotesk Variable", sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Outlined numerals. The stroke is painted first and the page colour over it, which
@@ -133,7 +121,7 @@
   width: 0.78em;
   height: 1.2em;
   line-height: 1.2em;
-  border-radius: 0.1em;
+  border-radius: var(--flap-radius, 0.1em);
   box-shadow: 0 0.08em 0.2em -0.06em rgba(var(--shadow-rgb), 0.7);
 }
 .flap-half {
@@ -152,7 +140,7 @@
 }
 .flap-top {
   top: 0;
-  border-radius: 0.1em 0.1em 0 0;
+  border-radius: var(--flap-radius, 0.1em) var(--flap-radius, 0.1em) 0 0;
   background: color-mix(
     in oklab,
     var(--color-neutral-900) 80%,
@@ -165,7 +153,7 @@
 }
 .flap-bottom {
   bottom: 0;
-  border-radius: 0 0 0.1em 0.1em;
+  border-radius: 0 0 var(--flap-radius, 0.1em) var(--flap-radius, 0.1em);
   transform-origin: top;
 }
 .flap-bottom > span {

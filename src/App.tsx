@@ -10,6 +10,7 @@ import {
   useRef,
   type ChangeEvent,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -27,15 +28,10 @@ import {
   ArrowUp,
   ArrowDown,
   Check,
+  type LucideIcon,
 } from "lucide-react";
 import { PinnedSite, UserSettings } from "./types";
-import {
-  SCENES,
-  THEMES,
-  getScene,
-  resolveAccent,
-  switchScene,
-} from "./lib/looks";
+import { THEMES, TONES, getTheme, getTone, resolveAccent } from "./lib/looks";
 import {
   onSyncChange,
   readLocal,
@@ -86,6 +82,65 @@ function ToggleTrack({
         transition={BTN_SPRING}
       />
     </motion.div>
+  );
+}
+
+// Title of a settings group, with the name of the current choice beside it for groups
+// whose options are only colours.
+function SettingHeading({
+  icon: Icon,
+  value,
+  children,
+}: {
+  icon: LucideIcon;
+  value?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-neutral-400 uppercase tracking-widest font-bold">
+      <Icon className="w-4 h-4" />
+      {children}
+      {value && (
+        <span className="ml-auto text-[10.5px] tracking-wide font-normal normal-case text-neutral-300">
+          {value}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// One line of mutually exclusive text buttons.
+function OptionRow({
+  options,
+  value,
+  onChange,
+  names = {},
+}: {
+  options: readonly string[];
+  value: string;
+  onChange: (id: string) => void;
+  names?: Record<string, string>; // shorter labels, where the id is too long
+}) {
+  return (
+    <div className="flex gap-1">
+      {options.map((id) => (
+        <motion.button
+          key={id}
+          whileHover={BTN_HOVER}
+          whileTap={BTN_TAP}
+          transition={BTN_SPRING}
+          onClick={() => onChange(id)}
+          aria-pressed={id === value}
+          className={`flex-1 py-2 px-1 rounded text-[10.5px] text-center uppercase border transition-colors cursor-pointer ${
+            id === value
+              ? "border-accent/60 bg-neutral-900 text-white font-bold"
+              : "border-neutral-900 text-neutral-500 hover:text-neutral-400"
+          }`}
+        >
+          {names[id] ?? id}
+        </motion.button>
+      ))}
+    </div>
   );
 }
 
@@ -444,16 +499,16 @@ export default function App() {
     return `ACCESS_GRANTED: Good Evening, ${bracket}`;
   };
 
-  const currentTheme =
-    THEMES.find((th) => th.id === settings.themeId) || THEMES[0];
-  const scene = getScene(settings.sceneId);
+  const currentTheme = getTheme(settings.themeId);
+  const tone = getTone(settings.pageTone);
   // Exposed to CSS as --glow-rgb, which every accent-coloured style reads
   const accent = resolveAccent(settings);
 
   return (
     <div
       className="relative min-h-screen w-full flex flex-col items-center justify-between text-[var(--page-text)] overflow-x-hidden font-sans pb-3 sm:pb-5 select-none bg-transparent"
-      data-scene={scene.id}
+      data-tone={tone.id}
+      data-corners={settings.roundedCorners ? "rounded" : "square"}
       style={{ "--glow-rgb": accent.rgb } as CSSProperties}
     >
       {/* Absolute solid background behind everything to keep -z-20 canvas visible */}
@@ -463,7 +518,7 @@ export default function App() {
       <NetworkBackground
         type={settings.activeBackground}
         accent={accent.hex}
-        light={scene.light}
+        light={tone.light}
       />
 
       {/* Technical Grid Overlay from Elegant Dark */}
@@ -678,169 +733,116 @@ export default function App() {
                   />
                 </div>
 
-                {/* Scene picker: restyles the whole page at once */}
+                {/* Appearance: every row is independent of the others */}
                 <div className="space-y-2">
-                  <span className="text-xs text-neutral-400 uppercase tracking-widest block flex items-center gap-1.5 font-bold">
-                    <Layers className="w-4 h-4" />
-                    Scene
-                  </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {SCENES.map((option) => {
-                      const isSelected = option.id === scene.id;
-                      const optionAccent = resolveAccent({
-                        sceneId: option.id,
-                        themeId: (isSelected
-                          ? settings
-                          : (settings.sceneLooks[option.id] ?? option.look)
-                        ).themeId,
-                      }).hex;
-                      return (
-                        <motion.button
-                          key={option.id}
-                          whileHover={BTN_HOVER}
-                          whileTap={BTN_TAP}
-                          transition={BTN_SPRING}
-                          onClick={() =>
-                            setSettings((prev) => switchScene(prev, option.id))
-                          }
-                          aria-pressed={isSelected}
-                          className={`p-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
-                            isSelected
-                              ? "bg-neutral-900 text-white font-bold"
-                              : "border-neutral-900 hover:border-neutral-800 text-neutral-500 hover:text-neutral-400"
-                          }`}
-                          style={{
-                            borderColor: isSelected ? accent.hex : undefined,
-                          }}
-                        >
-                          <span
-                            className="flex items-center justify-center h-11 rounded border border-white/[0.1] text-base font-semibold"
-                            style={{
-                              backgroundColor: option.page,
-                              color: optionAccent,
-                            }}
-                          >
-                            12:45
-                          </span>
-                          <span className="block pt-1.5 px-0.5 text-[10.5px] uppercase tracking-wide">
-                            {option.name}
-                          </span>
-                        </motion.button>
-                      );
-                    })}
+                  <SettingHeading icon={Layers} value={tone.name}>
+                    Page Background
+                  </SettingHeading>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {TONES.map((option) => (
+                      <motion.button
+                        key={option.id}
+                        whileHover={BTN_HOVER}
+                        whileTap={BTN_TAP}
+                        transition={BTN_SPRING}
+                        onClick={() =>
+                          updateSettingField("pageTone", option.id)
+                        }
+                        aria-label={`${option.name} page background`}
+                        aria-pressed={option.id === tone.id}
+                        title={option.name}
+                        className="h-8 rounded border border-white/[0.18] cursor-pointer flex items-center justify-center"
+                        style={{
+                          backgroundColor: option.page,
+                          borderColor:
+                            option.id === tone.id ? accent.hex : undefined,
+                        }}
+                      >
+                        {option.id === tone.id && (
+                          <Check
+                            className="w-3.5 h-3.5"
+                            style={{ color: accent.hex }}
+                          />
+                        )}
+                      </motion.button>
+                    ))}
                   </div>
                 </div>
 
-                {/* Color theme selectors dashboard */}
                 <div className="space-y-2">
-                  <span className="text-xs text-neutral-400 uppercase tracking-widest block flex items-center gap-1.5 font-bold">
-                    <Palette className="w-4 h-4" />
-                    Glow Prism Theme
-                  </span>
-                  <div className="grid grid-cols-1 gap-2">
+                  <SettingHeading icon={Palette} value={currentTheme.name}>
+                    Accent Color
+                  </SettingHeading>
+                  <div className="flex justify-between">
                     {THEMES.map((theme) => {
-                      const isSelected = theme.id === settings.themeId;
+                      const isSelected = theme.id === currentTheme.id;
+                      const shade = tone.light
+                        ? theme.accentOnLight
+                        : theme.accent;
                       return (
                         <motion.button
                           key={theme.id}
-                          whileHover={{ scale: 1.02, x: 2 }}
+                          whileHover={{ scale: 1.12 }}
                           whileTap={BTN_TAP}
                           transition={BTN_SPRING}
                           onClick={() =>
                             updateSettingField("themeId", theme.id)
                           }
-                          className={`p-2.5 rounded-lg border text-xs text-left transition-colors flex items-center justify-between cursor-pointer focus:outline-none ${
-                            isSelected
-                              ? "bg-neutral-900 text-white"
-                              : "border-neutral-900 hover:border-neutral-800 text-neutral-500 hover:text-neutral-400"
-                          }`}
+                          aria-label={`${theme.name} accent`}
+                          aria-pressed={isSelected}
+                          title={theme.name}
+                          className="w-8 h-8 p-1 rounded-full border-2 cursor-pointer"
                           style={{
-                            borderColor: isSelected ? accent.hex : undefined,
+                            borderColor: isSelected ? shade : "transparent",
                           }}
                         >
-                          <span className="flex items-center gap-2">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full"
-                              style={{
-                                backgroundColor: scene.light
-                                  ? theme.accentOnLight
-                                  : theme.accent,
-                              }}
-                            />
-                            {theme.name}
-                          </span>
-                          {isSelected && (
-                            <span className="text-[9px] opacity-65 font-bold">
-                              [ACTIVE]
-                            </span>
-                          )}
+                          <span
+                            className="block w-full h-full rounded-full"
+                            style={{ backgroundColor: shade }}
+                          />
                         </motion.button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Animated Background Selector options picker */}
                 <div className="space-y-2">
-                  <span className="text-xs text-neutral-400 uppercase tracking-widest block flex items-center gap-1.5 font-bold">
-                    <Eye className="w-4 h-4" />
-                    Backdrop Visualizer Node
-                  </span>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {BACKGROUNDS.map((bgType) => {
-                      const isSelected = settings.activeBackground === bgType;
-                      return (
-                        <motion.button
-                          key={bgType}
-                          whileHover={BTN_HOVER}
-                          whileTap={BTN_TAP}
-                          transition={BTN_SPRING}
-                          onClick={() =>
-                            updateSettingField("activeBackground", bgType)
-                          }
-                          className={`p-2 rounded text-[10.5px] text-center uppercase tracking-wide border transition-colors cursor-pointer ${
-                            isSelected
-                              ? "border-neutral-700 bg-neutral-900 text-white font-bold"
-                              : "border-neutral-900 text-neutral-500 hover:text-neutral-400"
-                          }`}
-                        >
-                          {bgType}
-                        </motion.button>
-                      );
-                    })}
-                  </div>
+                  <SettingHeading icon={Eye}>Backdrop</SettingHeading>
+                  <OptionRow
+                    options={BACKGROUNDS}
+                    value={settings.activeBackground}
+                    onChange={(id) =>
+                      updateSettingField("activeBackground", id)
+                    }
+                    names={{ topography: "topo", starfield: "stars" }}
+                  />
                 </div>
 
-                {/* Clock Style Selector */}
                 <div className="space-y-2">
-                  <span className="text-xs text-neutral-400 uppercase tracking-widest block flex items-center gap-1.5 font-bold">
-                    <Clock3 className="w-4 h-4" />
-                    Clock Face Style
-                  </span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {CLOCK_STYLES.map((style) => {
-                      const isSelected = settings.clockStyle === style;
-                      return (
-                        <motion.button
-                          key={style}
-                          whileHover={BTN_HOVER}
-                          whileTap={BTN_TAP}
-                          transition={BTN_SPRING}
-                          onClick={() =>
-                            updateSettingField("clockStyle", style)
-                          }
-                          className={`p-2 rounded text-[10.5px] text-center uppercase tracking-wide border transition-colors cursor-pointer ${
-                            isSelected
-                              ? "border-neutral-700 bg-neutral-900 text-white font-bold"
-                              : "border-neutral-900 text-neutral-500 hover:text-neutral-400"
-                          }`}
-                        >
-                          {style}
-                        </motion.button>
-                      );
-                    })}
-                  </div>
+                  <SettingHeading icon={Clock3}>Clock Face</SettingHeading>
+                  <OptionRow
+                    options={CLOCK_STYLES}
+                    value={settings.clockStyle}
+                    onChange={(id) => updateSettingField("clockStyle", id)}
+                  />
                 </div>
+
+                {/* Corner shape toggle */}
+                <label className="flex items-center justify-between text-xs text-neutral-350 hover:text-white cursor-pointer py-1.5">
+                  <span>Rounded Corners</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.roundedCorners}
+                    onChange={(e) =>
+                      updateSettingField("roundedCorners", e.target.checked)
+                    }
+                    className="sr-only"
+                  />
+                  <ToggleTrack
+                    checked={settings.roundedCorners}
+                    accent={accent.hex}
+                  />
+                </label>
 
                 {/* AI Model Portal Selector */}
                 <div className="space-y-2">
