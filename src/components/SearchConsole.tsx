@@ -316,7 +316,7 @@ export default function SearchConsole({
     >
       <form
         onSubmit={handleSearchSubmit}
-        className={`w-full flex items-center glass-panel [--glass-tint:0.5] rounded-xl border border-white/[0.08] text-accent focus-within:border-accent transition-all duration-300 py-1.5 pl-4 pr-2.5 z-10 boot-draw`}
+        className={`w-full flex items-center glass-panel [--glass-tint:0.65] rounded-xl border border-white/[0.08] text-accent focus-within:border-accent transition-all duration-300 py-1.5 pl-4 pr-2.5 z-10 boot-draw`}
         style={
           isFocused
             ? {

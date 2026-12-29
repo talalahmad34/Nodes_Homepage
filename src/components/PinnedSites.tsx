@@ -31,12 +31,7 @@ import { emitPulse } from "../lib/pulseBus";
 import { isTypingTarget } from "../lib/quickLaunch";
 import { trackCursorLight } from "../lib/cursorLight";
 import WarpBurst, { WARP_BURST_MS } from "./WarpBurst";
-import {
-  TILE_BOOT_DELAY,
-  TILE_BOOT_STAGGER,
-  isBooting,
-  msUntilBootEnds,
-} from "../lib/boot";
+import { TILE_BOOT_MS, isBooting, tileBootDelay } from "../lib/boot";
 
 // Free, no-key-required favicon lookup service — used for the "Site Favicon" icon option.
 const getFaviconUrl = (rawUrl: string): string => {
@@ -113,13 +108,25 @@ function TiltCard({
         rotateX,
         rotateY,
         transformPerspective: 700,
-        transformStyle: "preserve-3d",
       }}
+      transformTemplate={flatAtRest}
       className="h-full w-full"
     >
       {children}
     </motion.div>
   );
+}
+
+// A 3D transform keeps its tile on a graphics layer of its own even when it isn't
+// tilted, which adds up over a page of tiles, so a tile at rest has no transform at all.
+function flatAtRest(
+  { rotateX, rotateY }: { rotateX?: unknown; rotateY?: unknown },
+  transform: string,
+): string {
+  const isFlat = [rotateX, rotateY].every(
+    (angle) => Math.abs(parseFloat(String(angle ?? 0))) < 0.01,
+  );
+  return isFlat ? "none" : transform;
 }
 
 interface PinnedSitesProps {
@@ -145,13 +152,13 @@ export default function PinnedSites({
   shortcutsEnabled,
 }: PinnedSitesProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  // While the tab is booting, tiles wait for the clock and search bar and then drop
-  // in as a wave. Afterwards (e.g. a node added later) they appear straight away.
-  const [bootDelay, setBootDelay] = useState(() =>
-    isBooting() ? TILE_BOOT_DELAY : 0,
-  );
+  // While the tab is booting, tiles drop in as a wave. That runs as a CSS animation, so
+  // it stays smooth while the page is still busy starting up. The class is taken off
+  // afterwards, because moving a tile in the grid would replay it. A node added later
+  // springs in by itself.
+  const [isBootWave, setIsBootWave] = useState(isBooting);
   React.useEffect(() => {
-    const timer = setTimeout(() => setBootDelay(0), msUntilBootEnds());
+    const timer = setTimeout(() => setIsBootWave(false), TILE_BOOT_MS);
     return () => clearTimeout(timer);
   }, []);
   const [editingSite, setEditingSite] = useState<PinnedSite | null>(null);
@@ -485,7 +492,7 @@ export default function PinnedSites({
                 onDragOver={(e) => handleDragOver(e, posIndex)}
                 onDrop={(e) => handleDrop(e, posIndex)}
                 onDragLeave={() => setHoveredDragIdx(null)}
-                className={`relative h-[110px] w-full p-3 rounded-xl border border-dashed backdrop-blur-sm transition-all duration-300 flex flex-col items-center justify-center font-mono select-none ${
+                className={`relative h-[110px] w-full p-3 rounded-xl border border-dashed transition-all duration-300 flex flex-col items-center justify-center font-mono select-none ${
                   isDraggingActive
                     ? isHoveredSlot
                       ? "border-neutral-400 bg-neutral-900/30 scale-102"
@@ -517,14 +524,13 @@ export default function PinnedSites({
           return (
             <motion.div
               key={site.id}
-              initial={{ opacity: 0, y: bootDelay ? -18 : 12, scale: 0.95 }}
+              initial={isBootWave ? false : { opacity: 0, y: 12, scale: 0.95 }}
               animate={{
                 opacity: isDraggedIdx ? 0.35 : isDimmed ? 0.35 : 1,
                 y: 0,
                 scale: 1,
                 transition: {
-                  delay:
-                    bootDelay + index * (bootDelay ? TILE_BOOT_STAGGER : 0.02),
+                  delay: index * 0.02,
                   type: "spring",
                   stiffness: 240,
                   damping: 20,
@@ -540,7 +546,12 @@ export default function PinnedSites({
                   ? undefined
                   : { ...CARD_TAP, transition: CARD_SPRING }
               }
-              className="group relative bookmark-tile-node"
+              className={`group relative isolate bookmark-tile-node ${isBootWave ? "boot-drop" : ""}`}
+              style={
+                isBootWave
+                  ? { animationDelay: tileBootDelay(index) }
+                  : undefined
+              }
               draggable={activeDragId === site.id}
               onDragStart={(e) => handleDragStart(e, posIndex)}
               onDragOver={(e) => handleDragOver(e, posIndex)}

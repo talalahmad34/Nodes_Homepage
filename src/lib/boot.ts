@@ -12,9 +12,13 @@ const BOOT_STARTED_AT = performance.now();
 
 // How long the canvas takes to assemble, in ms.
 const CANVAS_BOOT_MS = 700;
-// When the first node tile lands, in seconds, and the gap between tiles after it.
-export const TILE_BOOT_DELAY = 0.25;
-export const TILE_BOOT_STAGGER = 0.02;
+// When the first node tile lands, in seconds, and the gap between tiles after it. Tiles
+// past the limit arrive together, so a long list doesn't take longer to appear.
+const TILE_BOOT_DELAY = 0.2;
+const TILE_BOOT_STAGGER = 0.02;
+const TILE_BOOT_STAGGER_LIMIT = 16;
+// Comfortably after the last tile has landed, in ms, counted from when they mount.
+export const TILE_BOOT_MS = 1200;
 // The whole sequence is over by this point, in ms.
 const BOOT_TOTAL_MS = 1000;
 
@@ -27,6 +31,8 @@ export function isBooting(): boolean {
   return performance.now() - BOOT_STARTED_AT < BOOT_TOTAL_MS;
 }
 
-export function msUntilBootEnds(): number {
-  return Math.max(0, BOOT_TOTAL_MS - (performance.now() - BOOT_STARTED_AT));
+// How long a tile waits before it drops in, as a CSS animation-delay.
+export function tileBootDelay(index: number): string {
+  const step = Math.min(index, TILE_BOOT_STAGGER_LIMIT);
+  return `${(TILE_BOOT_DELAY + step * TILE_BOOT_STAGGER).toFixed(2)}s`;
 }

@@ -32,7 +32,7 @@ The interface is built to feel physically responsive rather than static:
 - **Launch warp:** Opening a pinned node or an AI portal tears open a rift at that spot: expanding rings, a spinning halo, light rays and a collapsing core, with a ripple through the backdrop (on the circuit grid, it surges along the grid lines).
 - **Cursor comet trail:** The pointer sheds fading sparks (denser the faster you move) and carries a soft glow, tracked across the whole page including over cards and tiles.
 - **Holographic tilt:** Node tiles tilt toward the cursor with spring physics and settle back flat on leave.
-- **Frosted glass panels:** The clock face and node tiles are translucent, so the animated backdrop stays visible through them.
+- **Clear glass panels:** The clock face and node tiles are translucent, so the animated backdrop stays visible through them.
 - **Consistent press feedback:** Buttons, toggles, and pickers share spring-based hover/tap presets (`src/lib/motion.ts`) instead of per-element `:hover` colors.
 
 ---

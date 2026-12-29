@@ -91,6 +91,12 @@ const ORBIT_BLIP_FADE = 2.4; // seconds a contact stays lit
 // capped: beyond 2x the extra pixels cost fill time without being visible.
 const MAX_PIXEL_RATIO = 2;
 
+// The background drifts slowly enough to look the same at 30 frames a second, which
+// halves its cost. It runs at the display's full rate while the cursor or a click ripple
+// is moving it.
+const IDLE_FRAME_MS = 1000 / 30;
+const IDLE_AFTER_MS = 600;
+
 type BackgroundType = UserSettings["activeBackground"];
 
 // How often the terrain's lines are retraced; frames in between reuse the last trace.
@@ -136,6 +142,8 @@ export default function NetworkBackground({
     const ink = light ? "20, 38, 54" : "255, 255, 255";
 
     let animationFrameId: number;
+    let drawnAt = 0;
+    let pointerMovedAt = -Infinity;
     // Canvas size in CSS pixels. The backing store is larger on HiDPI screens, and
     // the context is scaled to match, so all drawing below works in CSS pixels.
     let viewW = 0;
@@ -332,6 +340,7 @@ export default function NetworkBackground({
       mouseRef.current.x = nextX;
       mouseRef.current.y = nextY;
       mouseRef.current.active = true;
+      pointerMovedAt = performance.now();
 
       // Shed sparks proportional to pointer speed, so a flick leaves a longer comet
       // than a slow drift. Count is capped so fast sweeps stay cheap.
@@ -367,15 +376,16 @@ export default function NetworkBackground({
       subtree: true,
     });
 
-    const drawOrbit = (t: number, boot: number) => {
+    const drawOrbit = (t: number, boot: number, step: number) => {
       const mouse = mouseRef.current;
       const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
 
       // Lean the whole assembly a few pixels toward the cursor, easing into place
       const leanX = mouse.active ? (mouse.x - hubHome.x) * 0.03 : 0;
       const leanY = mouse.active ? (mouse.y - hubHome.y) * 0.03 : 0;
-      hub.x += (hubHome.x + leanX - hub.x) * 0.06;
-      hub.y += (hubHome.y + leanY - hub.y) * 0.06;
+      const ease = 1 - Math.pow(1 - 0.06, step);
+      hub.x += (hubHome.x + leanX - hub.x) * ease;
+      hub.y += (hubHome.y + leanY - hub.y) * ease;
       const cx = hub.x;
       const cy = hub.y;
 
@@ -621,6 +631,16 @@ export default function NetworkBackground({
     };
 
     const draw = (now: number) => {
+      animationFrameId = requestAnimationFrame(draw);
+      const isIdle =
+        pulses.length === 0 && now - pointerMovedAt > IDLE_AFTER_MS;
+      // The 2ms slack keeps frame-time jitter from skipping a due frame
+      if (isIdle && now - drawnAt < IDLE_FRAME_MS - 2) return;
+      // How far to move things, in 60ths of a second, so the pace is the same at any
+      // frame rate. Capped so nothing leaps after the tab has been in the background.
+      const step = Math.min(3, (now - drawnAt) / (1000 / 60));
+      drawnAt = now;
+
       const w = viewW;
       const h = viewH;
       ctx.clearRect(0, 0, w, h);
@@ -659,7 +679,7 @@ export default function NetworkBackground({
       // Draw active background pulse expanders
       for (let i = pulses.length - 1; i >= 0; i--) {
         const pulse = pulses[i];
-        pulse.radius += pulse.speed;
+        pulse.radius += pulse.speed * step;
         pulse.alpha = Math.max(0, 1 - pulse.radius / pulse.maxRadius);
 
         ctx.strokeStyle = `rgba(${colors.rgb}, ${pulse.alpha * 0.35})`;
@@ -680,7 +700,7 @@ export default function NetworkBackground({
       }
 
       if (bgType === "orbit") {
-        drawOrbit(now / 1000, canvasBootProgress(now));
+        drawOrbit(now / 1000, canvasBootProgress(now), step);
       }
 
       if (bgType === "topography") {
@@ -690,14 +710,14 @@ export default function NetworkBackground({
       // Drifting stars
       if (bgType === "starfield") {
         particles.forEach((p) => {
-          p.y += p.vy;
+          p.y += p.vy * step;
           if (p.y < 0) {
             p.y = h;
             p.x = Math.random() * w;
           }
 
           // Sway slightly side to side
-          p.x += Math.sin(Date.now() / 1500 + p.vx * 10) * 0.1;
+          p.x += Math.sin(Date.now() / 1500 + p.vx * 10) * 0.1 * step;
 
           ctx.fillStyle = p.color;
           ctx.beginPath();
@@ -713,8 +733,8 @@ export default function NetworkBackground({
         for (let i = runners.length - 1; i >= 0; i--) {
           const r = runners[i];
           const prevCoord = r.axis === "x" ? r.x : r.y;
-          if (r.axis === "x") r.x += r.speed * r.dir;
-          else r.y += r.speed * r.dir;
+          if (r.axis === "x") r.x += r.speed * r.dir * step;
+          else r.y += r.speed * r.dir * step;
           const newCoord = r.axis === "x" ? r.x : r.y;
 
           // Crossing a grid line: snap onto it exactly, then maybe turn 90°
@@ -873,11 +893,11 @@ export default function NetworkBackground({
       // background layers so the pointer always reads as the brightest thing on screen.
       for (let i = trail.length - 1; i >= 0; i--) {
         const s = trail[i];
-        s.x += s.vx;
-        s.y += s.vy;
-        s.vx *= 0.94;
-        s.vy *= 0.94;
-        s.life -= 0.026;
+        s.x += s.vx * step;
+        s.y += s.vy * step;
+        s.vx *= Math.pow(0.94, step);
+        s.vy *= Math.pow(0.94, step);
+        s.life -= 0.026 * step;
 
         if (s.life <= 0) {
           trail.splice(i, 1);
@@ -921,8 +941,6 @@ export default function NetworkBackground({
         20,
         h - 20,
       );
-
-      animationFrameId = requestAnimationFrame(draw);
     };
 
     animationFrameId = requestAnimationFrame(draw);

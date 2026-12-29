@@ -2,6 +2,15 @@
 
 All notable changes to the **Nodes Homepage Extension** project will be documented in this file.
 
+## [2.1.2] - 2026-12-29
+
+### Changed
+
+- **Much lighter on integrated graphics**: glass panels no longer blur the moving background behind them, which had to be redone for every panel on every frame. They keep their bright rims, sheen and tint.
+- **Background uses less power**: it runs at 30 frames a second until you move the mouse or click, and now moves at the same pace on every display.
+- **Bookmarks only use 3D while hovered**, instead of all the time.
+- **Smoother tile entrance**: bookmarks now drop in with an animation the browser runs on its own, so it doesn't stutter while the page is still loading.
+
 ## [2.1.1] - 2026-12-28
 
 ### Fixed

@@ -37,10 +37,10 @@ interface ClockFaceProps {
   displayRx: number;
 }
 
-// The clock is the largest glass panel, so it gets a deeper blur and a wider cursor
-// light than the node tiles.
+// The clock is the largest glass panel, so it gets a denser tint and a wider
+// cursor light than the node tiles.
 const CLOCK_GLASS_STYLE = {
-  "--glass-blur": "10px",
+  "--glass-tint": "0.65",
   "--light-size": "420px",
 } as CSSProperties;
 
